@@ -5,7 +5,7 @@
   'use strict';
 
   function install() {
-    const game = window.railsim && window.railsim.game;
+    const game = window.railsim;
     const qualitySelect = document.getElementById('oQuality');
     if (!game || !qualitySelect) return false;
 
@@ -26,7 +26,7 @@
     }
 
     function enhance() {
-      const g = window.railsim && window.railsim.game;
+      const g = window.railsim;
       const renderer = g && g.renderer;
       const scene = g && g.scene;
       if (!renderer || !scene || !window.THREE) return false;
