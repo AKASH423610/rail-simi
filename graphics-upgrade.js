@@ -88,7 +88,7 @@
       boostPixelRatio();
       if (!window.__bharatRailGraphicsResize) {
         window.addEventListener('resize', () => {
-          const current = window.railsim && window.railsim.game;
+          const current = window.railsim;
           if (current && current.renderer && current.scene) {
             const r = current.renderer;
             const dpr = window.devicePixelRatio || 1;
