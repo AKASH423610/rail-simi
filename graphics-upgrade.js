@@ -56,7 +56,7 @@
           });
         }
         if (object.isLight && object.castShadow && object.shadow && object.shadow.mapSize) {
-          const mapSize = ultra ? 2048 : 1024;
+          const mapSize = ultra && object.isDirectionalLight ? 4096 : ultra ? 2048 : 1024;
           object.shadow.mapSize.set(mapSize, mapSize);
           object.shadow.camera && (object.shadow.camera.needsUpdate = true);
         }
@@ -78,7 +78,7 @@
       function boostPixelRatio() {
         if (!renderer || !renderer.domElement) return;
         const dpr = window.devicePixelRatio || 1;
-        const oldCap = Math.min(dpr, 2);
+        const oldCap = Math.min(dpr, ultra ? 2.5 : 2);
         const current = renderer.getPixelRatio ? renderer.getPixelRatio() : oldCap;
         const adaptiveScale = oldCap > 0 ? Math.min(1, current / oldCap) : 1;
         const cap = g.settings && g.settings.quality === 'ultra' ? 2.5 : 2;
@@ -93,8 +93,10 @@
             const r = current.renderer;
             const dpr = window.devicePixelRatio || 1;
             const q = current.settings.quality;
-            const cap = q === 'ultra' ? 2.5 : 2;
-            r.setPixelRatio(Math.min(dpr, cap));
+            const cap = q === 'ultra' ? 2.5 : q === 'low' ? 1.25 : q === 'medium' ? 1.75 : 2;
+            const previousCap = Math.min(dpr, cap);
+            const adaptiveScale = previousCap > 0 ? Math.min(1, r.getPixelRatio() / previousCap) : 1;
+            r.setPixelRatio(previousCap * adaptiveScale);
             r.setSize(window.innerWidth, document.documentElement.clientHeight || window.innerHeight, false);
           }
         }, { passive: true });
