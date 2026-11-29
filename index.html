@@ -2345,7 +2345,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 (function () {
   const RS = window.RS, { clamp } = RS;
   const A = (RS.audio = { ctx: null, volume: 0.8, voice: true, log: {} });
-  let master, comp, ext, extLP, analyser, buffers = {}, rig = null;
+  let master, comp, ext, extLP, analyser, verb, verbOut, buffers = {}, rig = null;
 
   A.init = function () {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return true; }
@@ -2356,6 +2356,10 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     master.connect(comp); comp.connect(analyser); analyser.connect(c.destination);
     extLP = c.createBiquadFilter(); extLP.type = 'lowpass'; extLP.frequency.value = 18000; ext = c.createGain(); ext.connect(extLP); extLP.connect(master);
     makeBuffers(c);
+    // open-air echo: a generated impulse response with a few distinct slap-backs and a soft tail
+    const ir = c.createBuffer(2, Math.floor(c.sampleRate * 2.6), c.sampleRate), rr = RS.rng(97);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / c.sampleRate; l += (rr() * 2 - 1 - l) * 0.35; d[i] = l * Math.exp(-t * 2.3) * Math.min(1, t * 30) * 0.5; } [0.09, 0.17, 0.31, 0.52].forEach((t, k) => { const j = Math.floor((t + ch * 0.013) * c.sampleRate); for (let i = 0; i < 260; i++) d[j + i] += (rr() * 2 - 1) * (0.5 - k * 0.1) * Math.exp(-i / 70); }); }
+    const conv = c.createConvolver(); conv.buffer = ir; verb = c.createGain(); verbOut = c.createGain(); verbOut.gain.value = 0.22; verb.connect(conv); conv.connect(verbOut); verbOut.connect(master);
     if (c.state === 'suspended') c.resume();
     return true;
   };
@@ -2378,9 +2382,22 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     const r = RS.rng(41);
     buffers.white = buf(c, 2, d => { for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; });
     buffers.brown = buf(c, 3, d => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + 0.025 * (r() * 2 - 1)) / 1.025; d[i] = l * 3.4; } for (let i = 0; i < 800; i++) { const k = i / 800; d[i] = d[i] * k + d[d.length - 800 + i] * (1 - k); } });
-    // rail joint: heavy thud followed by the ring of the rail
-    const click = (f1, f2) => buf(c, 0.22, (d, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += (r() * 2 - 1 - lp) * 0.35; d[i] = Math.sin(2 * Math.PI * f1 * t) * Math.exp(-t * 38) * 0.75 + lp * Math.exp(-t * 90) * 0.8 + Math.sin(2 * Math.PI * f2 * t) * Math.exp(-t * 55) * 0.18; } });
-    buffers.click1 = click(95, 1180); buffers.click2 = click(78, 940);
+    // rail joint: wheel impact, body thud, then the inharmonic ring of rail and wheel
+    const click = (body, ring) => buf(c, 0.38, (d, sr) => {
+      let lp = 0, lp2 = 0; const modes = [[ring, 34, 0.2], [ring * 1.59, 46, 0.13], [ring * 2.41, 62, 0.08], [ring * 0.47, 24, 0.17]];
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr, n = r() * 2 - 1; lp += (n - lp) * 0.42; lp2 += (n - lp2) * 0.07;
+        let v = lp * Math.exp(-t * 130) * 0.95 + lp2 * Math.exp(-t * 24) * 0.9 + Math.sin(2 * Math.PI * body * t * (1 - t * 0.7)) * Math.exp(-t * 27) * 0.7;
+        for (const [f, k, a] of modes) v += Math.sin(2 * Math.PI * f * t) * Math.exp(-t * k) * a;
+        if (t > 0.021) v += lp * Math.exp(-(t - 0.021) * 150) * 0.35; // wheel dropping off the second rail end
+        d[i] = v * 0.72 * Math.min(1, t * 2500);
+      }
+    });
+    buffers.click1 = click(92, 1180); buffers.click2 = click(76, 940); buffers.click3 = click(104, 1370); buffers.click4 = click(68, 820);
+    // guard's pea whistle: two close tones chopped by the rattling pea
+    buffers.whistle = buf(c, 0.7, (d, sr) => { let ph = 0, ph2 = 0, lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, pea = Math.sin(2 * Math.PI * 31 * t); ph += 2 * Math.PI * (2350 + pea * 130) / sr; ph2 += 2 * Math.PI * (2790 + pea * 90) / sr; lp += (r() * 2 - 1 - lp) * 0.5; d[i] = (Math.sin(ph) * 0.55 + Math.sin(ph2) * 0.25 + lp * 0.18) * (0.68 + 0.32 * pea) * Math.min(1, t * 60, (0.7 - t) * 25); } });
+    // compressor unloader / air dryer purge
+    buffers.purge = buf(c, 1.3, (d, sr) => { let l = 0; for (let i = 0; i < d.length; i++) { const t = i / sr, n = r() * 2 - 1; l += (n - l) * 0.3; d[i] = (n - l * 0.7) * Math.min(1, t * 400) * (Math.exp(-t * 4.5) * 0.85 + Math.exp(-t * 1.8) * 0.12); } });
     buffers.clank = buf(c, 1.1, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (r() * 2 - 1) * Math.exp(-t * 30) * 0.7 + Math.sin(2 * Math.PI * 62 * t) * Math.exp(-t * 7) * 0.8 + (Math.sin(2 * Math.PI * 310 * t) + Math.sin(2 * Math.PI * 523 * t) * 0.7 + Math.sin(2 * Math.PI * 871 * t) * 0.4) * Math.exp(-t * 6) * 0.2; } });
     buffers.bell = buf(c, 0.55, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.sin(2 * Math.PI * 780 * t) * 0.5 + Math.sin(2 * Math.PI * 1873 * t) * 0.3 + Math.sin(2 * Math.PI * 2790 * t) * 0.2) * Math.exp(-t * 7) * Math.min(1, t * 900); } });
     buffers.crackle = buf(c, 0.4, (d, sr) => { let e = 0; for (let i = 0; i < d.length; i++) { if (r() < 0.004) e = 0.4 + r() * 0.6; e *= 0.985; d[i] = (r() * 2 - 1) * e * Math.exp(-i / sr * 6); } });
@@ -2403,10 +2420,12 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     const g = c.createGain(); g.gain.value = o.vol == null ? 0.5 : o.vol; s.connect(g);
     let last = g;
     if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; g.connect(f); last = f; }
+    if (o.wet && verb) { const w = c.createGain(); w.gain.value = o.wet; last.connect(w); w.connect(verb); }
     if (o.pos) { const p = panner(o.dest || ext, o.ref || 7); setPos(p, o.pos); last.connect(p); s.onended = () => p.disconnect(); }
     else { last.connect(o.dest || ext); s.onended = () => last.disconnect(); }
     s.start(c.currentTime + (o.delay || 0));
   };
+  A.whistle = function (delay) { A.log.whistle = (A.log.whistle || 0) + 1; A.play('whistle', { vol: 0.3, delay, wet: 0.7 }); A.play('whistle', { vol: 0.34, delay: (delay || 0) + 0.85, rate: 0.99, wet: 0.7 }); };
   A.tone = function (f, dur, vol, type, delay) {
     if (!A.ctx) return; const c = A.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + (delay || 0);
     o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
@@ -2451,23 +2470,40 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     r.rainG = gain(0, ext); loop('white', filt('highpass', 900, 0.3, filt('lowpass', 7000, 0.3, r.rainG)), nodes);
     r.crowdG = gain(0, ext); const crowdF = filt('bandpass', 520, 0.9, r.crowdG), cmod = gain(0.8, crowdF); loop('brown', cmod, nodes, 3.1); osc('sine', 2.3, gain(0.35, cmod.gain), nodes);
     r.cricketG = gain(0, ext); const ck = gain(0, r.cricketG); osc('sine', 4300, ck, nodes); osc('square', 23, gain(0.5, ck.gain), nodes);
-    // horns: chords of reed oscillators
-    const horn = freqs => { const g = gain(0, r.locoHorn), f = filt('lowpass', 2300, 1.4, g), pk = filt('peaking', 900, 1, f); pk.gain.value = 9; freqs.forEach(fq => { const o = osc('sawtooth', fq, gain(0.3, pk), nodes); const o2 = osc('sawtooth', fq * 1.006, gain(0.2, pk), nodes); void o; void o2; }); return g; };
+    // mid-frequency roar of wheel on rail, and the thin "singing" of the rails at speed
+    r.roarG = gain(0, ext); r.roarF = filt('bandpass', 600, 0.7, r.roarG); const rm = gain(0.8, r.roarF); loop('brown', rm, nodes, 2.3); r.roarLfo = osc('sine', 2, gain(0.25, rm.gain), nodes);
+    r.singG = gain(0, ext); r.singF = filt('bandpass', 1900, 14, r.singG); loop('white', r.singF, nodes, 0.8);
+    // cooling-blower fan tones (electric) or exhaust burble following the firing rate (diesel)
+    if (sim.loco.kind === 'diesel') { r.exG = gain(0, lg); const am = gain(0.5, filt('lowpass', 700, 0.8, r.exG)); r.exLfo = osc('sawtooth', 12, gain(0.5, am.gain), nodes); loop('brown', am, nodes, 2.0); }
+    else { r.fanG = gain(0, lg); r.fan = osc('triangle', 587, r.fanG, nodes); r.fan2 = osc('sine', 1181, gain(0.45, r.fanG), nodes); osc('sine', 593, gain(0.6, r.fanG), nodes); }
+    // air horns: detuned reeds driven into soft clipping, with the rush of air and a short pitch rise
+    const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.6); }
+    r.horns = [];
+    const horn = freqs => {
+      const g = gain(0, r.locoHorn), f = filt('lowpass', 3200, 0.8, g), pk = filt('peaking', 1050, 1.1, f); pk.gain.value = 8; const hp = filt('highpass', 190, 0.7, pk);
+      const drive = A.ctx.createWaveShaper(); drive.curve = curve; drive.oversample = '2x'; drive.connect(hp); const pre = gain(0.75, drive), oscs = [];
+      const wob = A.ctx.createOscillator(); wob.frequency.value = 5.3; wob.start(); nodes.push(wob);
+      freqs.forEach((fq, k) => [[1, 'sawtooth', 0.3], [1.0045, 'sawtooth', 0.2], [0.997, 'square', 0.09]].forEach(([m, type, v]) => { const o = osc(type, fq * m * 0.965, gain(v, pre), nodes); const depth = A.ctx.createGain(); depth.gain.value = fq * 0.0022 * (1 + k * 0.3); wob.connect(depth); depth.connect(o.frequency); oscs.push([o, fq * m]); }));
+      loop('white', filt('bandpass', 1500, 0.8, gain(0.16, g)), nodes);
+      const send = gain(0.75, verb); g.connect(send); r.panners.push(send);
+      r.horns.push({ g, oscs, on: false }); return g;
+    };
     r.locoHorn = panner(ext, 30); r.panners.push(r.locoHorn);
     r.hornLo = horn([277, 349, 415]); r.hornHi = horn([466, 587]);
+    r.moving = false; r.compPrev = false; r.relT = 0;
     r.oppP = P(14); r.oppG = gain(0, r.oppP); loop('brown', filt('lowpass', 900, 0.5, r.oppG), nodes, 1.3);
   };
 
   A.stop = function () {
     if (!rig) return;
     for (const n of rig.nodes) { try { n.stop(); n.disconnect(); } catch (e) { /* already stopped */ } }
-    [rig.rollG, rig.hissG, rig.windG, rig.squealG, rig.rainG, rig.crowdG, rig.cricketG, ...rig.panners].forEach(n => n && n.disconnect());
+    [rig.rollG, rig.roarG, rig.singG, rig.hissG, rig.windG, rig.squealG, rig.rainG, rig.crowdG, rig.cricketG, ...rig.panners].forEach(n => n && n.disconnect());
     rig = null; if (window.speechSynthesis) window.speechSynthesis.cancel();
   };
   A.suspend = on => { if (!A.ctx) return; if (on) { A.ctx.suspend(); if (window.speechSynthesis) speechSynthesis.cancel(); } else A.ctx.resume(); };
 
   A.horn = function (which, pos) { // a distant train's horn
-    if (!A.ctx) return; const c = A.ctx, p = panner(ext, 40); if (pos) setPos(p, pos); const g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; f.connect(g); g.connect(p);
+    if (!A.ctx) return; const c = A.ctx, p = panner(ext, 40); if (pos) setPos(p, pos); const g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; f.connect(g); g.connect(p); g.connect(verb);
     const t = c.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.15); g.gain.setValueAtTime(0.35, t + 1.1); g.gain.linearRampToValueAtTime(0, t + 1.5);
     [311, 392].forEach(fq => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fq; o.connect(f); o.start(t); o.stop(t + 1.6); o.onended = () => p.disconnect(); });
   };
@@ -2500,6 +2536,16 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       }
     }
     const powered = sim.loco.kind === 'diesel' || sim.pantoPos > 0.98;
+    if (r.exG) { const k = clamp((sim.rpm - (sim.loco.motor === 'emd' ? 220 : 400)) / (sim.loco.motor === 'emd' ? 684 : 600), 0, 1); freqTo(r.exLfo, sim.rpm / 60 * (sim.loco.motor === 'emd' ? 2 : 1.5), 0.15); gainTo(r.exG, 0.16 + k * 0.3 + load * 0.2, 0.2); }
+    else { gainTo(r.fanG, powered ? 0.006 + load * 0.014 : 0, 1.2); freqTo(r.fan, 470 + load * 170, 2); freqTo(r.fan2, 945 + load * 342, 2); }
+    if (r.compPrev && !sim.compressor && powered) A.play('purge', { pos: s.locoPos, vol: 0.4, ref: 8 });
+    r.compPrev = !!sim.compressor;
+    // coupler slack taking up along the train as it starts or comes to rest
+    const moving = r.moving ? v > 0.04 : v > 0.18;
+    if (moving !== r.moving) { r.moving = moving; for (let i = 1; i < Math.min(6, s.axles.length / 4); i++) { const ax = s.axles[i * 4]; if (ax) A.play('clank', { pos: ax.pos, vol: moving ? 0.3 : 0.16, delay: i * 0.14, rate: 1.15 + Math.random() * 0.25, lp: 1800, wet: 0.2 }); } }
+    verbOut.gain.setTargetAtTime(s.inTunnel ? 0.7 : s.inside ? 0.06 : s.crowd > 0.3 ? 0.32 : 0.18, c.currentTime, 0.3);
+    gainTo(r.roarG, Math.min(0.5, v * v * 0.0006) * (s.inside ? 0.7 : 1) * (s.bridge ? 1.7 : 1), 0.2); freqTo(r.roarF, (s.bridge ? 260 : 420) + v * 13, 0.2); freqTo(r.roarLfo, Math.max(0.3, v / 13), 0.2);
+    gainTo(r.singG, v > 9 ? Math.min(0.05, (v - 9) * 0.0022) * (1 - sim.env.wet * 0.5) : 0, 0.5); freqTo(r.singF, 1500 + v * 24 + Math.sin(sim.odometer / 90) * 160, 0.4);
     gainTo(r.compG, sim.compressor && powered ? 0.35 : 0, 0.15);
     gainTo(r.rollG, Math.min(1, v / 32) * (s.inTunnel ? 1.4 : 0.75), 0.15); freqTo(r.rollF, 130 + v * 21 + (s.inTunnel ? 250 : 0) + (s.bridge ? 450 : 0), 0.2);
     gainTo(r.windG, s.inside ? v * v * 0.00002 : Math.min(0.12, v * v * 0.00006), 0.2);
@@ -2508,9 +2554,10 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     const hiss = clamp(Math.max(0, -dBC) * 0.2 + Math.max(0, -dBP) * (sim.ctl.emergency ? 0.14 : 0.22), 0, 0.5); gainTo(r.hissG, hiss, 0.05); if (hiss > 0.04) A.log.hiss = (A.log.hiss || 0) + 1;
     const squeal = sim.bc > 0.9 && v > 0.25 && v < 10 ? 0.03 * (sim.bc / 3.8) * (1 - v / 12) * (1 - sim.env.wet * 0.7) : 0; gainTo(r.squealG, squeal, 0.1); if (squeal > 0.005) A.log.squeal = (A.log.squeal || 0) + 1;
     freqTo(r.sq1, 2450 + v * 55); freqTo(r.sq2, 3250 + v * 40);
-    const hl = sim.ctl.hornLo ? 0.55 : 0, hh = sim.ctl.hornHi ? 0.45 : 0; r.hornLo.gain.setTargetAtTime(hl, c.currentTime, hl ? 0.035 : 0.12); r.hornHi.gain.setTargetAtTime(hh, c.currentTime, hh ? 0.025 : 0.1);
+    const hl = sim.ctl.hornLo ? 0.55 : 0, hh = sim.ctl.hornHi ? 0.45 : 0; r.horns.forEach((h, i) => { const on = !!(i ? hh : hl); if (on && !h.on) h.oscs.forEach(([o, fq]) => { o.frequency.cancelScheduledValues(c.currentTime); o.frequency.setValueAtTime(fq * 0.955, c.currentTime); o.frequency.setTargetAtTime(fq, c.currentTime, 0.07); }); else if (!on && h.on) h.oscs.forEach(([o, fq]) => o.frequency.setTargetAtTime(fq * 0.965, c.currentTime, 0.12)); h.on = on; });
+    r.hornLo.gain.setTargetAtTime(hl, c.currentTime, hl ? 0.035 : 0.12); r.hornHi.gain.setTargetAtTime(hh, c.currentTime, hh ? 0.025 : 0.1);
     // wheels over rail joints every 13 m
-    if (v > 0.15) { let played = 0; for (const ax of s.axles) { const j = Math.floor((sim.odometer - ax.d) / 13); if (r.joint[ax.i] != null && r.joint[ax.i] !== j && played < 4) { played++; A.play(ax.i % 2 ? 'click1' : 'click2', { pos: ax.pos, vol: clamp(0.25 + v / 45, 0, 0.9), rate: 0.9 + Math.random() * 0.18 + (s.bridge ? -0.2 : 0), ref: 6 }); } r.joint[ax.i] = j; } }
+    if (v > 0.15) { let played = 0; for (const ax of s.axles) { const j = Math.floor((sim.odometer - ax.d) / 13); if (r.joint[ax.i] != null && r.joint[ax.i] !== j && played < 4) { played++; const name = 'click' + (1 + (ax.i % 2) + (Math.random() < 0.35 ? 2 : 0)); A.log[ax.i % 2 ? 'joint1' : 'joint2'] = 1; A.play(name, { pos: ax.pos, vol: clamp(0.22 + v / 45, 0, 0.9) * (0.8 + Math.random() * 0.35), rate: 0.92 + Math.random() * 0.14 + (s.bridge ? -0.2 : 0), ref: 6, wet: s.inTunnel || s.bridge ? 0.45 : 0.06 }); } r.joint[ax.i] = j; } }
     // level crossing bell
     r.bell -= dt; if (s.crossPos && r.bell <= 0) { r.bell = 0.42; A.play('bell', { pos: s.crossPos, vol: 0.8, ref: 14 }); }
     gainTo(r.rainG, sim.env.rain * (s.inTunnel ? 0 : s.inside ? 0.28 : 0.16), 0.4);
@@ -3021,7 +3068,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       switch (e.type) {
         case 'msg': ui.toast(e.text, e.kind); break;
         case 'arrive': { const q = S[e.station]; announce(e.station === sim.to ? `${sim.train.name} has arrived at ${q.name}. This train terminates here.` : `${sim.train.name} has arrived at ${q.name}.`, `${sim.train.name} ${q.hi} पहुँच चुकी है।`); break; }
-        case 'depart': { const q = S[e.station]; if (!sim.done) { announce(`${sim.train.name} is now departing from ${q.name}.`); A.tone(1900, 0.5, 0.08, 'square', 1.8); A.tone(1900, 0.8, 0.08, 'square', 2.5); } break; }
+        case 'depart': { const q = S[e.station]; if (!sim.done) { announce(`${sim.train.name} is now departing from ${q.name}.`); A.whistle(1.8); } break; }
         case 'couple': A.play('clank', { vol: 0.9, pos: loco, ref: 20 }); A.play('clank', { vol: 0.5, delay: 0.25, rate: 0.8, pos: loco, ref: 20 }); break;
         case 'slack': if (sim.coupled && sim.vehicles.length > 1) for (let i = 1; i < Math.min(5, models.length); i++) A.play('clank', { vol: 0.22, delay: i * 0.13, rate: 1 + i * 0.04, pos: models[i].group.position, ref: 12, lp: 1500 }); break;
         case 'halted': A.play('clank', { vol: 0.12, rate: 0.7, lp: 700 }); break;
