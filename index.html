@@ -1,5 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Bharat Rail Simulator</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0d1b33">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bharat Rail">
+</head><body>
 <title>Bharat Rail Simulator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap">
@@ -189,7 +193,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 </div></div>
 <div id="loading" class="screen" hidden>Preparing your train…</div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>
 /* RailSim data: locomotives, coaches, train sets, routes, missions */
 (function (G) {
@@ -3155,6 +3159,27 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.sim && !G.paused) G.pause(true); });
   ui.init(G);
+})();
+</script>
+<script>
+(function () {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone) return;
+  var wrap = document.querySelector('#menu .wrap'); if (!wrap) return;
+  var box = document.createElement('div'); box.id = 'install'; box.style.cssText = 'margin:0 0 12px';
+  var btn = document.createElement('button'); btn.textContent = 'Install app'; btn.style.cssText = 'background:#f5c518;color:#111;font-weight:700;padding:12px 22px';
+  var note = document.createElement('p'); note.hidden = true; note.setAttribute('role', 'status');
+  box.append(btn, note); wrap.prepend(box);
+  var prompt = null;
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); prompt = e; });
+  addEventListener('appinstalled', function () { box.hidden = true; });
+  btn.addEventListener('click', function () {
+    if (prompt) { prompt.prompt(); prompt = null; return; }
+    note.hidden = false;
+    note.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+      ? 'On iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen.'
+      : 'Open the browser menu (⋮) and choose Install app or Add to Home screen.';
+  });
 })();
 </script>
 </body></html>
