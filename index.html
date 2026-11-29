@@ -168,7 +168,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 
 <div id="settings" class="screen modal" hidden style="z-index:30"><div class="box">
   <h2>Settings</h2>
-  <label>Graphics quality (applies when a run starts)<select id="oQuality"><option value="low">Low (phones)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+  <label>Graphics quality (applies when a run starts)<select id="oQuality"><option value="low">Low (phones)</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra (4K capable)</option></select></label>
   <label>Sound volume<input type="range" id="oVolume" min="0" max="1" step="0.05"></label>
   <label class="row"><input type="checkbox" id="oVoice"> Spoken station announcements (uses your device's voices)</label>
   <label class="row"><input type="checkbox" id="oUnlock"> Unlock all routes and missions</label>
@@ -1738,8 +1738,8 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 (function () {
   const RS = window.RS, T = THREE;
   RS.createCrowd = function (scene, sim, quality) {
-    const N = { low: 70, medium: 130, high: 200 }[quality] || 100, track = sim.track, S = track.stations, rnd = RS.rng(311);
-    const part = (w, h, d, y, color) => { const g = new T.BoxGeometry(w, h, d); g.translate(0, y, 0); const mat = new T.MeshStandardMaterial({ color, roughness: 0.85 }); const im = new T.InstancedMesh(g, mat, N); im.frustumCulled = false; im.castShadow = quality === 'high'; scene.add(im); return im; };
+    const N = { low: 70, medium: 130, high: 200, ultra: 260 }[quality] || 100, track = sim.track, S = track.stations, rnd = RS.rng(311);
+    const part = (w, h, d, y, color) => { const g = new T.BoxGeometry(w, h, d); g.translate(0, y, 0); const mat = new T.MeshStandardMaterial({ color, roughness: 0.85 }); const im = new T.InstancedMesh(g, mat, N); im.frustumCulled = false; im.castShadow = quality !== 'low'; scene.add(im); return im; };
     const torso = part(0.44, 0.66, 0.25, 0.33, 0xffffff), head = part(0.25, 0.27, 0.24, 0.135, 0x8d5a3b), hair = part(0.27, 0.09, 0.26, 0.04, 0x14100d), legL = part(0.15, 0.8, 0.17, -0.4, 0x30343c), legR = part(0.15, 0.8, 0.17, -0.4, 0x3a3029), bag = part(0.24, 0.42, 0.4, -0.21, 0xffffff);
     const all = [torso, head, hair, legL, legR, bag], SHIRT = [0xc0392b, 0x2c6fbb, 0xe3a21c, 0x2e8b57, 0x8e44ad, 0xeeeae0, 0xd35d9a, 0x1f2a36, 0xe86a1c, 0x2ab0a0], c = new T.Color();
     const people = [];
@@ -1827,7 +1827,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   RS.createWorld = function (scene, sim, quality) {
     const track = sim.track, S = track.stations, season = SEASON[sim.env.season] || SEASON.summer;
     const root = new T.Group(); scene.add(root);
-    const Q = { low: { ahead: 900, behind: 500, veg: 0.35, shadows: false }, medium: { ahead: 1500, behind: 700, veg: 0.7, shadows: true }, high: { ahead: 2200, behind: 900, veg: 1.15, shadows: true } }[quality];
+    const Q = { low: { ahead: 900, behind: 500, veg: 0.35, shadows: false }, medium: { ahead: 1500, behind: 700, veg: 0.7, shadows: true }, high: { ahead: 2200, behind: 900, veg: 1.15, shadows: true }, ultra: { ahead: 2800, behind: 1100, veg: 1.35, shadows: true } }[quality];
 
     // ---------- materials ----------
     const detail = gfx.noiseTex(256, [210, 210, 205], 110, 3500, 5);
@@ -2439,7 +2439,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     const dome = new T.Mesh(new T.SphereGeometry(4000, 32, 18), mat); dome.frustumCulled = false; dome.renderOrder = -10; scene.add(dome);
     const sun = new T.DirectionalLight(0xffffff, 2); scene.add(sun, sun.target);
     if (quality !== 'low') {
-      sun.castShadow = true; sun.shadow.mapSize.setScalar(quality === 'high' ? 3072 : 1536);
+      sun.castShadow = true; sun.shadow.mapSize.setScalar(quality === 'ultra' ? 4096 : quality === 'high' ? 3072 : 1536);
       const c = sun.shadow.camera; c.left = c.bottom = -70; c.right = c.top = 70; c.near = 1; c.far = 420; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
     }
     const hemi = new T.HemisphereLight(0xbfd8ff, 0x7a6a4a, 0.8); scene.add(hemi);
@@ -3587,7 +3587,7 @@ window.RS.tamilClips = {"MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
   }
   function resize() {
     if (!renderer) return; const q = G.settings.quality, w = window.innerWidth, h = document.documentElement.clientHeight || window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : q === 'medium' ? 1.75 : 2) * res.scale); renderer.setSize(w, h, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : q === 'medium' ? 1.75 : q === 'ultra' ? 2.5 : 2) * res.scale); renderer.setSize(w, h, false);
     if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
   }
 
@@ -3843,4 +3843,6 @@ window.RS.tamilClips = {"MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
   });
 })();
 </script>
+<script src="graphics-upgrade.js"></script>
+<script src="wap7-detail-upgrade.js"></script>
 </body></html>
