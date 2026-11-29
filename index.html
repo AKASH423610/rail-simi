@@ -3587,7 +3587,7 @@ window.RS.tamilClips = {"MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
   }
   function resize() {
     if (!renderer) return; const q = G.settings.quality, w = window.innerWidth, h = document.documentElement.clientHeight || window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : q === 'medium' ? 1.75 : 2) * res.scale); renderer.setSize(w, h, false);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : q === 'medium' ? 1.75 : q === 'ultra' ? 2.5 : 2) * res.scale); renderer.setSize(w, h, false);
     if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
   }
 
