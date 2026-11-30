@@ -1990,7 +1990,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   RS.createWorld = function (scene, sim, quality) {
     const track = sim.track, S = track.stations, season = SEASON[sim.env.season] || SEASON.summer;
     const root = new T.Group(); scene.add(root);
-    const Q = { low: { ahead: 900, behind: 500, veg: 0.35, shadows: false }, medium: { ahead: 1500, behind: 700, veg: 0.7, shadows: true }, high: { ahead: 2200, behind: 900, veg: 1.15, shadows: true } }[quality];
+    const Q = { low: { ahead: 900, behind: 500, veg: 0.35, shadows: false }, medium: { ahead: 1500, behind: 700, veg: 0.7, shadows: true }, high: { ahead: 2200, behind: 900, veg: 1.15, shadows: true } }[quality] || { ahead: 2200, behind: 900, veg: 1.15, shadows: true };
 
     // ---------- materials ----------
     const detail = gfx.noiseTex(256, [210, 210, 205], 110, 3500, 5);
@@ -3822,6 +3822,16 @@ window.RS.tamilClips = {"MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
     progress: Object.assign({ done: {} }, saved.progress),
     sim: null, paused: false, mission: null, frames: 0
   });
+  // settings saved by an older or different version are checked, so they can never stop a run from starting
+  (function () {
+    const s = G.settings, X = RS.graphics, fallback = touch ? (navigator.deviceMemory <= 4 ? 'low' : 'medium') : 'high';
+    if (s.quality === 'ultra' || s.quality === 'extreme') s.quality = 'high';
+    if (!['low', 'medium', 'high'].includes(s.quality)) s.quality = fallback;
+    s.volume = Number.isFinite(+s.volume) ? clamp(+s.volume, 0, 1) : 0.8;
+    const g = s.gfx;
+    if (g && (typeof g !== 'object' || !Object.keys(X.presets.high).every(k => typeof g[k] === 'string'))) s.gfx = null;
+    else if (g && !['low', 'medium', 'high'].includes(g.detail)) g.detail = s.quality;
+  })();
   G.save = () => store.set({ settings: G.settings, progress: G.progress });
 
   let renderer, scene, camera, world, sky, models, cab, interiors, aiModels, headSpot, fillSpot, beam, spark, last = 0, hudT = 0, origin = null, coachIndex = 1, crowd, res = { scale: 1, t: 0, n: 0, hold: 0, before: 0 }, ride = { v: 0, a: 0 }, door = { still: 0, shown: false }, announced, rafId = 0;
@@ -3847,7 +3857,9 @@ window.RS.tamilClips = {"MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
   function teardown() {
     cancelAnimationFrame(rafId); A.stop(); document.getElementById('fps').hidden = true;
     if (!scene) return;
-    world.dispose(); if (crowd) crowd.dispose(); sky.dispose(); RS.gfx.dispose(scene); scene = null; G.sim = null; G.cams = null; RS.models.coachMaterials.length = 0;
+    // a run that failed part-way has only some of these
+    for (const part of [world, crowd, sky]) if (part) part.dispose();
+    RS.gfx.dispose(scene); world = crowd = sky = scene = null; G.sim = null; G.cams = null; RS.models.coachMaterials.length = 0;
   }
 
   G.startMission = function (m) {
