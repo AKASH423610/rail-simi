@@ -205,7 +205,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     <label class="row"><input type="checkbox" id="gFps"> Show frame rate and resolution</label>
     <div class="actions"><button class="primary" data-act="gApply">Apply</button><button data-act="gReset">Reset</button></div><p id="gNote" class="dim" role="status"></p>
   </fieldset>
-    <label>Tamil voice<select id="oTamil"><option value="auto">Auto (device voice if it has one)</option><option value="recorded">Built-in recorded voice</option></select></label>
+    <label>Tamil voice<select id="oTamil"><option value="recorded">Built-in recorded voice (steady)</option><option value="device">Device voice, if your phone has Tamil</option></select></label>
   <label>Sound volume<input type="range" id="oVolume" min="0" max="1" step="0.05"></label>
   <label class="row"><input type="checkbox" id="oVoice"> Spoken station announcements (uses your device's voices)</label>
   <label class="row"><input type="checkbox" id="oUnlock"> Unlock all routes and missions</label>
@@ -2640,15 +2640,19 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 (function () {
   const RS = window.RS, { clamp } = RS;
   const A = (RS.audio = { ctx: null, volume: 0.8, voice: true, log: {} });
-  let duck, master, comp, ext, extLP, analyser, verb, verbOut, buffers = {}, rig = null;
+  let limit, duck, master, comp, ext, extLP, analyser, verb, verbOut, buffers = {}, rig = null;
 
   A.init = function () {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-    const c = (A.ctx = new AC());
+    // phones get a larger sound buffer, so a busy moment does not make the voice crackle
+    const c = (A.ctx = matchMedia('(pointer: coarse)').matches ? new AC({ latencyHint: 'playback' }) : new AC());
     master = c.createGain(); master.gain.value = A.volume; comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
     analyser = c.createAnalyser(); analyser.fftSize = 2048;
-    duck = c.createGain(); master.connect(duck); duck.connect(comp); comp.connect(analyser); analyser.connect(c.destination);
+    duck = c.createGain(); master.connect(duck); duck.connect(comp);
+    // one last limiter for the game sound and the voice together, so their sum never distorts
+    limit = c.createDynamicsCompressor(); limit.threshold.value = -4; limit.knee.value = 2; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.2;
+    comp.connect(limit); limit.connect(analyser); analyser.connect(c.destination);
     extLP = c.createBiquadFilter(); extLP.type = 'lowpass'; extLP.frequency.value = 18000; ext = c.createGain(); ext.connect(extLP); extLP.connect(master);
     makeBuffers(c);
     // open-air echo: a generated impulse response with a few distinct slap-backs and a soft tail
@@ -2660,6 +2664,8 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   };
   A.setVolume = v => { A.volume = v; if (master) master.gain.value = v; };
   A.level = () => { if (!analyser) return 0; const d = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((s, x) => s + x * x, 0) / d.length); };
+
+  A.peak = () => { if (!analyser) return 0; const d = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(d); return d.reduce((m, x) => Math.max(m, Math.abs(x)), 0); };
 
   function buf(c, secs, fn) { const n = Math.floor(secs * c.sampleRate), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); fn(d, c.sampleRate, n); return b; }
   function engineLoop(c, fire, lump, rough) {
@@ -2744,7 +2750,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   };
 
   /** station announcements: chime, Tamil, then English. They wait their turn, so one never cuts another off */
-  let spoken = [], pending = 0, serial = 0, busy = false, queue = []; const decoded = {}; A.tamilVoice = 'auto';
+  let spoken = [], pending = 0, serial = 0, busy = false, queue = []; const decoded = {}; A.tamilVoice = 'recorded';
   function quiet(k) { if (duck) duck.gain.setTargetAtTime(k, A.ctx.currentTime, 0.15); }
   A.hush = function () { serial++; clearTimeout(pending); queue = []; busy = false; quiet(1); spoken.forEach(s => { try { s.stop(); } catch (e) { /* ended */ } }); spoken = []; if (window.speechSynthesis) window.speechSynthesis.cancel(); };
   function clip(key) {
@@ -2755,7 +2761,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     const mine = serial;
     Promise.all(keys.map(clip)).then(list => {
       if (mine !== serial) return;
-      const out = A.ctx.createGain(); out.gain.value = Math.min(1, A.volume * 1.15); out.connect(analyser); out.connect(A.ctx.destination);
+      const out = A.ctx.createGain(); out.gain.value = Math.min(0.9, A.volume); out.connect(limit);
       let t = A.ctx.currentTime + 0.08;
       for (const b of list) { const s = A.ctx.createBufferSource(); s.buffer = b; s.connect(out); s.start(t); spoken.push(s); t += b.duration + 0.07; }
       A.log.tamil = (A.log.tamil || 0) + 1;
@@ -2775,11 +2781,12 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     [587, 740, 880].forEach((f, i) => A.tone(f, 0.7, 0.16, 'sine', i * 0.28));
     pending = setTimeout(() => {
       try {
-        quiet(0.4);
+        quiet(0.15);
         const ss = window.speechSynthesis, has = lang => !!ss && ss.getVoices().some(v => v.lang.replace('_', '-').startsWith(lang));
-        const rest = () => speak([[en, 'en-IN']].concat(!ta && hi && has('hi') ? [[hi, 'hi-IN']] : []), done);
+        const sentences = (x, lang) => x.split(/(?<=\.)\s+/).filter(Boolean).map(y => [y, lang]);
+        const rest = () => speak(sentences(en, 'en-IN').concat(!ta && hi && has('hi') ? [[hi, 'hi-IN']] : []), done);
         const recorded = ta && ta.clips.every(k => RS.tamilClips[k]);
-        if (ta && has('ta') && (A.tamilVoice !== 'recorded' || !recorded)) { A.log.tamil = (A.log.tamil || 0) + 1; speak(ta.text.split(/(?<=\.)\s+/).filter(Boolean).map(x => [x, 'ta-IN']), rest); }
+        if (ta && has('ta') && (A.tamilVoice === 'device' || !recorded)) { A.log.tamil = (A.log.tamil || 0) + 1; speak(sentences(ta.text, 'ta-IN'), rest); }
         else if (recorded) playClips(ta.clips, rest);
         else rest();
       } catch (e) { done(); }
@@ -2900,13 +2907,13 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     r.horns.forEach((h, i) => { const on = !!(i ? hh : hl), q = h.src.playbackRate, t = c.currentTime; if (on && !h.on) { q.cancelScheduledValues(t); q.setValueAtTime(0.93, t); q.setTargetAtTime(1, t, 0.09); A.play('purge', { pos: s.locoPos, vol: 0.12, rate: 1.4, ref: 10 }); } else if (!on && h.on) q.setTargetAtTime(0.955, t, 0.14); h.on = on; });
     r.hornLo.gain.setTargetAtTime(hl, c.currentTime, hl ? 0.035 : 0.12); r.hornHi.gain.setTargetAtTime(hh, c.currentTime, hh ? 0.025 : 0.1);
     // wheels over rail joints every 13 m
-    if (v > 0.15) { let played = 0; for (const ax of s.axles) { const j = Math.floor((sim.odometer - ax.d) / 13); if (r.joint[ax.i] != null && r.joint[ax.i] !== j && played < 4) { played++; const name = 'click' + (1 + (ax.i % 2) + (Math.random() < 0.35 ? 2 : 0)); A.log[ax.i % 2 ? 'joint1' : 'joint2'] = 1; A.play(name, { pos: ax.pos, vol: clamp(0.22 + v / 45, 0, 0.9) * (0.8 + Math.random() * 0.35), rate: 0.92 + Math.random() * 0.14 + (s.bridge ? -0.2 : 0), ref: 6, wet: s.inTunnel || s.bridge ? 0.45 : 0.06 }); } r.joint[ax.i] = j; } }
+    if (v > 0.15) { let played = 0; for (const ax of s.axles) { const j = Math.floor((sim.odometer - ax.d) / 13); if (r.joint[ax.i] != null && r.joint[ax.i] !== j && played < 2) { played++; const name = 'click' + (1 + (ax.i % 2) + (Math.random() < 0.35 ? 2 : 0)); A.log[ax.i % 2 ? 'joint1' : 'joint2'] = 1; A.play(name, { pos: ax.pos, vol: clamp(0.22 + v / 45, 0, 0.9) * (0.8 + Math.random() * 0.35), rate: 0.92 + Math.random() * 0.14 + (s.bridge ? -0.2 : 0), ref: 6, wet: s.inTunnel || s.bridge ? 0.45 : 0.06 }); } r.joint[ax.i] = j; } }
     gainTo(r.rumbleG, Math.min(0.85, v / 28) * (s.bridge ? 1.3 : 1), 0.25); freqTo(r.rumbleLfo, 0.8 + v / 14, 0.3);
     // "da-dum da-dum": two axle pairs crossing each 13 m rail joint, timed from the real speed
     const beat = Math.floor(sim.odometer / 13);
     if (r.beat != null && beat !== r.beat && v > 0.6) {
       const base = clamp(0.18 + v / 60, 0, 0.7) * (s.inside ? 1 : 0.65), pair = Math.min(0.2, 2.56 / v), gap = Math.min(1.4, 5.4 / v);
-      [0, pair, gap, gap + pair].forEach((t, k) => A.play('thump', { vol: base * (k % 2 ? 0.75 : 1) * (k > 1 ? 0.7 : 1) * (0.88 + Math.random() * 0.24), delay: t, rate: (k % 2 ? 1.09 : 0.96) + Math.random() * 0.06 - (s.bridge ? 0.18 : 0), lp: s.inside ? 1300 : 3200, wet: s.inTunnel || s.bridge ? 0.4 : 0.04 }));
+      (v > 22 ? [0, gap] : [0, pair, gap, gap + pair]).forEach((t, k) => A.play('thump', { vol: base * (k % 2 ? 0.75 : 1) * (k > 1 ? 0.7 : 1) * (0.88 + Math.random() * 0.24), delay: t, rate: (k % 2 ? 1.09 : 0.96) + Math.random() * 0.06 - (s.bridge ? 0.18 : 0), lp: s.inside ? 1300 : 0, wet: s.inTunnel || s.bridge ? 0.4 : 0 }));
     }
     r.beat = beat;
     // level crossing bell
@@ -3581,7 +3588,7 @@ window.RS.tamilClips = {"MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
     $('pTime').onchange = e => { if (e.target.value !== '') G.sim.env.time = +e.target.value; };
     $('pRate').onchange = e => (G.sim.env.timeRate = +e.target.value);
     const s = G.settings;
-    $('oTamil').value = s.tamilVoice || 'auto'; RS.graphics.show(G); $('oVolume').value = s.volume; $('oVoice').checked = s.voice; $('oUnlock').checked = s.unlockAll;
+    $('oTamil').value = s.tamilVoice === 'device' ? 'device' : 'recorded'; RS.graphics.show(G); $('oVolume').value = s.volume; $('oVoice').checked = s.voice; $('oUnlock').checked = s.unlockAll;
     $('settings').querySelector('fieldset').addEventListener('change', e => RS.graphics.changed(e.target.id));
     $('settings').addEventListener('input', () => { s.tamilVoice = RS.audio.tamilVoice = $('oTamil').value; s.volume = +$('oVolume').value; s.voice = $('oVoice').checked; s.unlockAll = $('oUnlock').checked; RS.audio.setVolume(s.volume); RS.audio.voice = s.voice; G.save(); });
     for (const id of ['fRoute', 'fDir', 'fFrom', 'fTo', 'fTrain', 'fLoco', 'fCars']) $(id).addEventListener('change', () => refreshSetup(id));
@@ -3776,7 +3783,7 @@ window.RS.tamilClips = {"MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
   };
 
   G.start = function (cfg) {
-    A.init(); A.suspend(false); A.setVolume(G.settings.volume); A.voice = G.settings.voice; A.tamilVoice = G.settings.tamilVoice || 'auto'; RS.graphics.get(G);
+    A.init(); A.suspend(false); A.setVolume(G.settings.volume); A.voice = G.settings.voice; A.tamilVoice = G.settings.tamilVoice === 'device' ? 'device' : 'recorded'; RS.graphics.get(G);
     ui.screen('loading');
     setTimeout(() => {
       try { build(cfg); } catch (err) { console.error(err); teardown(); ui.screen('menu'); alertBox('Could not start 3D graphics: ' + err.message); }
