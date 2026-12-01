@@ -156,7 +156,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   <div id="actions">
     <button data-hold="hornLo" title="Horn (H)">Horn</button><button data-hold="hornHi" title="High horn (J)">Horn Hi</button><button data-act="head" id="bHead" title="Headlight (L)">Light</button>
     <button data-act="panto" id="bPanto" title="Pantograph (P)">Panto</button><button data-act="wiper" id="bWiper" title="Wipers (K)">Wiper</button><button data-act="cabl" id="bCabl" title="Cab light (I)">Cab lamp</button>
-    <button data-act="doors" id="bDoors" title="Doors (U)">Open doors</button><button data-act="sand" id="bSand" title="Sand (X)">Sand</button><button data-act="points" id="bPoints" title="Points (T)">Points</button><button data-act="emg" class="emg" id="bEmg" title="Emergency brake (Space)">EMERG</button>
+    <button data-act="doors" id="bDoors" title="Doors (U)">Open doors</button><button data-act="sand" id="bSand" title="Sand (X)">Sand</button><button data-act="points" id="bPoints" title="Points (T)">Points</button><button data-act="signal" id="bSignal" title="Change the next signal (Y)">Signal</button><button data-act="emg" class="emg" id="bEmg" title="Emergency brake (Space)">EMERG</button>
   </div>
 </div>
 
@@ -627,7 +627,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       loopSel: S.map(() => false),
       served: {}, missed: {}, boarding: null, departHold: { station: from, t: c.couple ? 15 : 14 },
       score: 1000, violations: [], spads: 0, lateTotal: 0, maxSpeed: 0, done: null,
-      ai: [], opp: [], passedLimit: null, overT: 0, aiTimer: 40, oppTimer: 25, checkTimer: 60, forced: new Map(), stillT: 0, aspectT: 0, thunderT: 8, hintT: 0
+      ai: [], opp: [], manual: new Set(), passedLimit: null, overT: 0, aiTimer: 40, oppTimer: 25, checkTimer: 60, forced: new Map(), stillT: 0, aspectT: 0, thunderT: 8, hintT: 0
     };
     if (c.couple) sim.rakeHead = startHead - loco.len - 16;
     if (sim.env.dynamic) sim.env.weather = 'clear';
@@ -865,7 +865,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
         const held = (g.type === 'starter' && sim.departHold && sim.departHold.station === g.station) || (g.type === 'starter' && sim.halts.includes(g.station) && !sim.served[g.station]);
         const dwell = g.type === 'starter' && sim.boarding && sim.boarding.station === g.station;
         const gate = g.gate && g.gate.closed < 0.97 && (g.gate.obstruct > 0 || (g.gate.s - sim.head < 1500 && g.gate.s > sim.head));
-        if (occ || held || dwell || gate || sim.forced.has(g) || (g.type === 'starter' && g.station === S.length - 1)) a = 0;
+        if (occ || held || dwell || gate || sim.manual.has(g) || sim.forced.has(g) || (g.type === 'starter' && g.station === S.length - 1)) a = 0;
         else a = next === 0 ? 1 : next === 1 ? 2 : 3;
         next = a;
         if (a > 1 && g.type === 'home' && sim.loopSel[g.station]) a = 1;
@@ -876,6 +876,25 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     }
 
     sim.nextSignal = () => sim.signals.find(g => g.s > sim.head + 0.5);
+    /** the driver asks control to change the next signal. Safety interlocks still apply */
+    sim.toggleSignal = function () {
+      const g = this.nextSignal();
+      if (!g) { this.msg('No signal ahead.'); return false; }
+      const dist = g.s - this.head;
+      if (dist > 4000) { this.msg('The next signal is too far away to change.'); return false; }
+      aspects();
+      if (this.manual.has(g) || this.forced.has(g) || g.aspect === 0) {
+        this.manual.delete(g); this.forced.delete(g); aspects(); this.aspectT = 0.25;
+        if (g.aspect > 0) { this.msg(`Signal ${g.id} changed to ${['', 'YELLOW', 'DOUBLE YELLOW', 'GREEN'][g.aspect]}.`, 'good'); this.emit('points', {}); return true; }
+        const L = this.signals, end = L[L.indexOf(g) + 1] ? L[L.indexOf(g) + 1].s : g.s + 1500;
+        const why = this.ai.some(t => t.head > g.s && t.head - t.len < end) ? 'a train is in the section ahead' : g.gate && g.gate.closed < 0.97 ? 'the level crossing gate is not closed yet'
+          : g.type === 'starter' && g.station === S.length - 1 ? 'this is the end of the route' : 'wait until the station stop is finished';
+        this.msg(`Signal ${g.id} stays RED: ${why}.`, 'bad'); return false;
+      }
+      const v = Math.abs(this.v);
+      if (v > 0.5 && dist < v * v / 0.9 + 120) { this.msg('Too close to turn this signal red: the train could not stop in time.', 'bad'); return false; }
+      this.manual.add(g); aspects(); this.aspectT = 0.25; this.msg(`Signal ${g.id} changed to RED. Press the button again to clear it.`); this.emit('points', {}); return true;
+    };
     sim.nextStation = () => {
       let i = S.findIndex((q, k) => k >= from && sim.head < q.s + 346 && !sim.served[k] && !(k === from));
       if (i < 0) i = S.length - 1; return i;
@@ -2486,7 +2505,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
         if (cs >= s0 && cs < s1) { at(cs, -41, -0.7); B.box(0, 3.4, 0, 4.4, 6.8, 6.4, 0xc9a46a); B.box(0, 7.9, 0, 5.2, 2.2, 7.2, 0xd9d2bc); for (const x of [-2.62, 2.62]) B.box(x, 8.0, 0, 0.08, 1.4, 6.6, 0x223038, M.window); for (const z of [-3.62, 3.62]) B.box(0, 8.0, z, 4.6, 1.4, 0.08, 0x223038, M.window); B.box(0, 9.25, 0, 6, 0.4, 8, 0x8a3b28); B.box(0, 13, 0, 0.2, 7.5, 0.2, 0xbbbbbb, m.metal); done(); const sb = gfx.boardMesh(['SIGNAL CABIN', q.name.toUpperCase()], '#ffffff', '#111111', 4, 1.2); sb.position.set(...P(cs - 3.75, -41, 5)); sb.rotation.y = heading(cs) + Math.PI; group.add(sb); }
         const wt = q.s + 410;
         if (wt >= s0 && wt < s1) { at(wt, -45, -0.7); for (const x of [-2, 2]) for (const z of [-2, 2]) B.box(x, 5, z, 0.35, 10, 0.35, 0x9a948a); B.cyl(0, 11.8, 0, 3.6, 3.8, 0xd6d0c2, m.matte, 'y', 3.6, 16); B.cyl(0, 14.2, 0, 3.8, 1.1, 0x9a8f7c, m.matte, 'y', 0.4, 16); done(); }
-        if (q.halt) for (const [off, lat] of [[-230, -27], [-214, -27], [-198, -27], [-182, -27], [60, -32], [76, -32], [92, -32], [180, -27], [196, -27]]) {
+        if (q.halt) for (const [off, lat] of [[60, -32], [76, -32], [92, -32]]) {
           const s = q.s + off; if (s < s0 || s >= s1) continue;
           const c = [0x7a3320, 0x23262b, 0x8a4527, 0x1d4e89][(q.index + Math.round(off / 90) + 40) % 4];
           at(s, lat, 0); if (c === 0x23262b) B.cyl(0, 2.45, 0, 1.25, 13, c, m.paint, 'z', 1.25, 14); else B.box(0, 2.4, 0, 3, 2.3, 13.8, c, m.paint);
@@ -3717,6 +3736,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
       case 'cabl': K.cabLight = !K.cabLight; RS.audio.tone(800, 0.05, 0.12, 'square'); ui.toast('Cab lamp ' + (K.cabLight ? 'ON' : 'OFF') + (['cab', 'dash'].includes(G.cams.mode) ? '' : ' (seen in cabin view)')); break;
       case 'sand': K.sand = !K.sand; RS.audio.play('white', { vol: 0.12, lp: 3000 }); ui.toast('Sand ' + (K.sand ? 'ON' : 'OFF')); break;
       case 'points': sim.togglePoints(); break;
+      case 'signal': sim.toggleSignal(); break;
       case 'emg': sim.toggleEmergency(); break;
       case 'brkUp': if (!K.emergency) { K.brake = Math.min(1, Math.round((K.brake + 0.15) * 100) / 100); K.throttle = 0; } break;
       case 'brkDown': if (!K.emergency) K.brake = Math.max(0, Math.round((K.brake - 0.15) * 100) / 100); break;
@@ -3732,7 +3752,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
   }
   ui.act = act;
 
-  const KEYS = { KeyW: 'thrUp', ArrowUp: 'thrUp', KeyS: 'thrDown', ArrowDown: 'thrDown', KeyB: 'brkUp', KeyV: 'brkDown', Space: 'emg', KeyL: 'head', KeyC: 'cam', KeyR: 'toggleDir', KeyN: 'neu', KeyP: 'panto', KeyK: 'wiper', KeyI: 'cabl', KeyX: 'sand', KeyT: 'points', KeyU: 'doors', KeyG: 'dynUp', KeyF: 'dynDown', KeyO: 'coach' };
+  const KEYS = { KeyW: 'thrUp', ArrowUp: 'thrUp', KeyS: 'thrDown', ArrowDown: 'thrDown', KeyB: 'brkUp', KeyV: 'brkDown', Space: 'emg', KeyL: 'head', KeyC: 'cam', KeyR: 'toggleDir', KeyN: 'neu', KeyP: 'panto', KeyK: 'wiper', KeyI: 'cabl', KeyX: 'sand', KeyT: 'points', KeyY: 'signal', KeyU: 'doors', KeyG: 'dynUp', KeyF: 'dynDown', KeyO: 'coach' };
   const REPEAT = new Set(['thrUp', 'thrDown', 'brkUp', 'brkDown', 'dynUp', 'dynDown']);
   function moveKeys() {
     if (!G.cams) return; const m = G.cams.move, h = k => (held.has(k) ? 1 : 0);
@@ -3879,6 +3899,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     cls('bHead', 'on', K.headlight); set('bHead', ['Light', 'Light dim', 'Light hi'][K.headlight]); cls('bPanto', 'on', sim.loco.kind === 'electric' && K.panto); $('bPanto').disabled = sim.loco.kind !== 'electric';
     cls('bWiper', 'on', K.wiper); cls('bCabl', 'on', K.cabLight); cls('bSand', 'on', K.sand); cls('bEmg', 'on', K.emergency);
     const pi = sim.pointsStation(); set('bPoints', pi >= 0 && sim.loopSel[pi] ? 'Next: PF 2' : 'Next: PF 1'); cls('bPoints', 'on', pi >= 0 && sim.loopSel[pi]);
+    const nx = sim.nextSignal(), na = nx ? nx.aspect : 3; set('bSignal', 'Signal: ' + ['RED', 'YELLOW', '2 YEL', 'GREEN'][na]); $('bSignal').style.color = ['#ff6a5e', '#ffd23f', '#ffe27a', '#5ee08a'][na]; $('bSignal').disabled = !nx;
     html('info', `<div>${esc(sim.train.no)} ${esc(sim.train.name)}</div><div class="k">${sim.loco.name} #${sim.loco.number}${sim.bankers ? ` + ${sim.bankers} rear loco` + (sim.bankers > 1 ? 's' : '') : ''}</div><div class="k">${sim.vehicles.filter(v => v.type === 'coach').length} vehicles · ${Math.round(sim.totalMass)} t · ${Math.round(sim.trainLen)} m</div><div class="k">${esc(S[sim.from].name)} → ${esc(S[sim.to].name)}</div><div class="k">Limit reason: ${esc(lim.why)}</div>`);
     let hint = '';
     if (K.emergency) hint = Math.abs(sim.v) < 0.1 ? 'Press SPACE / EMERG to reset the emergency brake' : 'Emergency braking';
@@ -4087,8 +4108,8 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
 
   /** more trains in every station: some run in and out of the extra platforms, one waits with passengers.
       The same rakes are moved to whichever station is nearest */
-  const YARD = [ // line, train, locomotive, coaches, time offset in the shuttle cycle (null = standing)
-    { lat: RS.YARD_LATS[0], train: 'vandebharat', n: 8, phase: 12 }, { lat: RS.YARD_LATS[2], train: 'amrit', n: 8, phase: 62 }, { lat: RS.YARD_LATS[1], train: 'mail', n: 8, phase: null }, { lat: RS.LOOP2_LAT, train: 'coal', n: 14, phase: null, noHalt: true }]; // the goods train waits on the second loop for a crossing
+  const YARD = [ // line, train, coaches, time offset in its running cycle
+    { lat: RS.YARD_LATS[0], train: 'vandebharat', n: 8, phase: 12 }, { lat: RS.YARD_LATS[2], train: 'amrit', n: 8, phase: 62 }, { lat: RS.YARD_LATS[1], train: 'mail', n: 8, phase: 88 }, { lat: RS.LOOP2_LAT, train: 'coal', n: 14, phase: 35, loop2: true }]; // goods train on the second loop
   let yard = [];
   function buildYard() {
     const count = { low: 1, medium: 2, high: 4 }[G.settings.quality] || 2;
@@ -4105,25 +4126,50 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
       return Object.assign({ cars, len: off, spin: 0, head: null }, y);
     });
   }
-  /** distance from the platform position: wait, run to one end, wait, come back, then the same at the other end */
-  function shuttle(t) {
-    const WAIT = 28, RUN = 32, FAR = 400, leg = 2 * (WAIT + RUN), c = ((t % (2 * leg)) + 2 * leg) % (2 * leg), way = c < leg ? 1 : -1, u = c % leg;
+  const WAIT = 8, RUN = 34;
+  /** a station train runs from the platform to one end, waits, comes back, then does the same at the other end.
+      Returns the distance from the platform position, the direction it runs (or will run next) and how long until it leaves */
+  function shuttle(t, far) {
+    const leg = 2 * (WAIT + RUN), c = ((t % (2 * leg)) + 2 * leg) % (2 * leg), way = c < leg ? 1 : -1, u = c % leg;
     const ease = x => x * x * x * (x * (x * 6 - 15) + 10);
-    return way * FAR * (u < WAIT ? 0 : u < WAIT + RUN ? ease((u - WAIT) / RUN) : u < 2 * WAIT + RUN ? 1 : 1 - ease((u - 2 * WAIT - RUN) / RUN));
+    const d = way * far * (u < WAIT ? 0 : u < WAIT + RUN ? ease((u - WAIT) / RUN) : u < 2 * WAIT + RUN ? 1 : 1 - ease((u - 2 * WAIT - RUN) / RUN));
+    const out = u < WAIT + RUN, leaves = u < WAIT ? WAIT - u : u >= WAIT + RUN && u < 2 * WAIT + RUN ? 2 * WAIT + RUN - u : 0;
+    return { d, dir: out ? way : -way, leaves };
+  }
+  /** a small colour-light signal for a station line: [red, green] lamps facing the train */
+  function yardSignal(dir) {
+    const T = THREE, g = new T.Group(), part = (geo, color, y, z) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, toneMapped: false })); m.position.set(0, y, z || 0); g.add(m); return m; };
+    part(new T.BoxGeometry(0.12, 3.6, 0.12), 0x9a9d9c, 1.8); part(new T.BoxGeometry(0.42, 0.9, 0.22), 0x0c0c0c, 3.95);
+    const lamps = [4.18, 3.74].map(y => part(new T.SphereGeometry(0.14, 12, 8), 0x1c1c1c, y, -dir * 0.14));
+    g.visible = false; scene.add(g); return { g, lamps, dir };
   }
   function yardTrains(dt) {
     const sim = G.sim, S = sim.track.stations, here = camChainage();
     let q = S[0]; for (const x of S) if (Math.abs(x.s - here) < Math.abs(q.s - here)) q = x;
     const near = Math.abs(q.s - here) < 1500;
     for (const y of yard) {
-      const head = q.s + y.len / 2 + (y.phase == null ? -40 : shuttle(sim.elapsed + y.phase));
-      const moved = y.station === q.index && y.head != null ? head - y.head : 0; y.head = head; y.station = q.index; y.spin += moved;
+      // the second loop is shorter, and its ends curve into the first loop
+      const lat = y.loop2 ? s => { const j = RS.clamp((425 - Math.abs(s - q.s)) / 100, 0, 1), u = j * j * (3 - 2 * j), a = sim.track.loopLat(q.index, s); return a + (RS.LOOP2_LAT - RS.LOOP_LAT) * u; } : () => y.lat;
+      const far = Math.max(60, (y.loop2 ? 330 : 515) - y.len / 2), run = shuttle(sim.elapsed + y.phase, far);
+      const head = q.s + y.len / 2 + run.d;
+      const moved = y.station === q.index && y.head != null ? head - y.head : 0; y.head = head; y.station = q.index; y.spin += moved; y.moving = Math.abs(moved) > 1e-4;
       for (const c of y.cars) {
-        c.group.visible = near && !(y.noHalt && q.halt); if (!c.group.visible) continue;
-        RS.models.place(c, sim.track, head - c.vehicle.offset, () => y.lat, origin);
+        c.group.visible = near; if (!near) continue;
+        RS.models.place(c, sim.track, head - c.vehicle.offset, lat, origin);
         for (const w of c.wheels) w.rotation.x = y.spin / c.radius * (c.flip ? -1 : 1);
         if (c.pantos) c.pantos[c.pantos.length - 1].set(1);
-        if (c.vehicle.type === 'loco' || c.rearLamps) c.headlamps.forEach(l => l.material.color.set(c.flip ? 0xff1a10 : 0xfff6d8));
+        // white lamps on the leading end, red on the trailing end
+        if (c.vehicle.type === 'loco' || c.rearLamps) c.headlamps.forEach(l => l.material.color.set((c.flip ? -1 : 1) === run.dir ? 0xfff6d8 : 0xff1a10));
+      }
+      // signals at both ends of the platform position: green just before the train leaves, red again once it has passed
+      y.signals = y.signals || [yardSignal(1), yardSignal(-1)];
+      for (const sg of y.signals) {
+        sg.s = q.s + sg.dir * (y.len / 2 + 9); sg.g.visible = near; if (!near) continue;
+        const front = sg.dir > 0 ? head : head - y.len, passed = (front - sg.s) * sg.dir > 0;
+        sg.green = run.dir === sg.dir && !passed && run.leaves < 4 && Math.abs(run.d) < far - 1 && run.d * sg.dir > -1;
+        const p = sim.track.point(sg.s, y.lat + (y.lat === RS.YARD_LATS[1] ? -2.2 : 2.2), -0.3);
+        sg.g.position.set(p.x - origin.x, p.y - origin.y, p.z - origin.z); sg.g.rotation.y = sim.track.at(sg.s, {}).h;
+        sg.lamps[0].material.color.set(sg.green ? 0x2a0d0b : 0xff2418); sg.lamps[1].material.color.set(sg.green ? 0x2cff70 : 0x0b2412);
       }
     }
   }
