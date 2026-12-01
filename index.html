@@ -156,7 +156,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   <div id="actions">
     <button data-hold="hornLo" title="Horn (H)">Horn</button><button data-hold="hornHi" title="High horn (J)">Horn Hi</button><button data-act="head" id="bHead" title="Headlight (L)">Light</button>
     <button data-act="panto" id="bPanto" title="Pantograph (P)">Panto</button><button data-act="wiper" id="bWiper" title="Wipers (K)">Wiper</button><button data-act="cabl" id="bCabl" title="Cab light (I)">Cab lamp</button>
-    <button data-act="doors" id="bDoors" title="Doors (U)">Open doors</button><button data-act="sand" id="bSand" title="Sand (X)">Sand</button><button data-act="points" id="bPoints" title="Points (T)">Points</button><button data-act="signal" id="bSignal" title="Change the next signal (Y)">Signal</button><button data-act="emg" class="emg" id="bEmg" title="Emergency brake (Space)">EMERG</button>
+    <button data-act="doors" id="bDoors" title="Doors (U)">Open doors</button><button data-act="sand" id="bSand" title="Sand (X)">Sand</button><button data-act="emg" class="emg" id="bEmg" title="Emergency brake (Space)">EMERG</button>
   </div>
 </div>
 
@@ -208,6 +208,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     <label>Tamil voice<select id="oTamil"><option value="recorded">Natural recorded voice (recommended)</option><option value="device">Device voice, if your phone has Tamil</option></select></label>
   <p style="margin:0;font-size:12px;opacity:.7">Recorded voices: Tamil by AI4Bharat Indic-TTS, English by Piper “cori”.</p>
   <label>Sound volume<input type="range" id="oVolume" min="0" max="1" step="0.05"></label>
+  <label class="row"><input type="checkbox" id="oFx"> Game-engine effects: glow, richer colour, sharper picture (turn off if slow)</label>
   <label class="row"><input type="checkbox" id="oVoice"> Spoken station announcements</label>
   <label class="row"><input type="checkbox" id="oUnlock"> Unlock all routes and missions</label>
   <div class="actions"><button class="primary" data-act="closeSettings">Done</button><button data-act="full">Full screen</button></div>
@@ -220,7 +221,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   <p>The train starts with the brakes on. Wait for the starter signal to turn green, press <b>V</b> until the brake reads 0, then open the throttle with <b>W</b>. Brake early: a long train needs several hundred metres. Stop with the front of the locomotive at the yellow STOP marker.</p>
   <div class="tablebox"><table>
     <tr><td>W / ↑ · S / ↓</td><td>Throttle up and down</td></tr><tr><td>B · V</td><td>Apply and release the train brake</td></tr><tr><td>G · F</td><td>Dynamic brake up and down</td></tr><tr><td>Space</td><td>Emergency brake. Press again once stopped to reset.</td></tr>
-    <tr><td>R · N</td><td>Reverse direction (R toggles forward and reverse) · Neutral. Only when stopped.</td></tr><tr><td>H · J</td><td>Low horn · high horn (hold)</td></tr><tr><td>L · I · K</td><td>Headlight off, dim, bright · cab lamp · wipers</td></tr><tr><td>P · X · T</td><td>Pantograph · sand · set points for the next station (loop or main)</td></tr>
+    <tr><td>R · N</td><td>Reverse direction (R toggles forward and reverse) · Neutral. Only when stopped.</td></tr><tr><td>H · J</td><td>Low horn · high horn (hold)</td></tr><tr><td>L · I · K</td><td>Headlight off, dim, bright · cab lamp · wipers</td></tr><tr><td>P · X</td><td>Pantograph · sand (signals and platforms change automatically)</td></tr>
     <tr><td>C · 1–8</td><td>Change camera. Drag to look, scroll or pinch to zoom.</td></tr><tr><td>O</td><td>Next coach in the coach camera</td></tr><tr><td>Free camera</td><td>W A S D move, Q E sink and rise, Shift faster. The throttle stays on ↑ ↓.</td></tr><tr><td>Esc</td><td>Pause menu</td></tr>
   </table></div>
   <p class="dim">Signals: green is clear, two yellows mean slow to 100, one yellow means 60 and be ready to stop, red means stop before the signal. Sound the horn between a W/L board and its level crossing.</p>
@@ -627,7 +628,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       loopSel: S.map(() => false),
       served: {}, missed: {}, boarding: null, departHold: { station: from, t: c.couple ? 15 : 14 },
       score: 1000, violations: [], spads: 0, lateTotal: 0, maxSpeed: 0, done: null,
-      ai: [], opp: [], manual: new Set(), passedLimit: null, overT: 0, aiTimer: 40, oppTimer: 25, checkTimer: 60, forced: new Map(), stillT: 0, aspectT: 0, thunderT: 8, hintT: 0
+      ai: [], opp: [], passedLimit: null, overT: 0, aiTimer: 40, oppTimer: 25, checkTimer: 60, forced: new Map(), stillT: 0, aspectT: 0, thunderT: 8, hintT: 0
     };
     if (c.couple) sim.rakeHead = startHead - loco.len - 16;
     if (sim.env.dynamic) sim.env.weather = 'clear';
@@ -661,16 +662,6 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 
     // ---- points
     sim.pointsStation = () => { for (let i = 0; i < S.length; i++) if (sim.head < S[i].s - 535) return i; return -1; };
-    sim.togglePoints = function () {
-      const i = this.pointsStation();
-      if (i < 0) { this.msg('No facing points ahead.'); return false; }
-      if (S[i].s - this.head > 4000) { this.msg('Points can be set within 4 km of a station.'); return false; }
-      const home = signals.find(g => g.type === 'home' && g.station === i);
-      if (home && this.head > home.s) { this.msg('Route is locked: you have passed the home signal.', 'bad'); return false; }
-      this.loopSel[i] = !this.loopSel[i]; this.aspectT = 0;
-      this.msg(`Points at ${S[i].name} set for ${this.loopSel[i] ? 'PLATFORM 2, loop line (75 km/h)' : 'PLATFORM 1, main line'}.`); this.emit('points', {}); return true;
-    };
-
     // ---- controls with interlocks
     sim.setReverser = function (d) {
       if (d === this.ctl.reverser) return true;
@@ -865,7 +856,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
         const held = (g.type === 'starter' && sim.departHold && sim.departHold.station === g.station) || (g.type === 'starter' && sim.halts.includes(g.station) && !sim.served[g.station]);
         const dwell = g.type === 'starter' && sim.boarding && sim.boarding.station === g.station;
         const gate = g.gate && g.gate.closed < 0.97 && (g.gate.obstruct > 0 || (g.gate.s - sim.head < 1500 && g.gate.s > sim.head));
-        if (occ || held || dwell || gate || sim.manual.has(g) || sim.forced.has(g) || (g.type === 'starter' && g.station === S.length - 1)) a = 0;
+        if (occ || held || dwell || gate || sim.forced.has(g) || (g.type === 'starter' && g.station === S.length - 1)) a = 0;
         else a = next === 0 ? 1 : next === 1 ? 2 : 3;
         next = a;
         if (a > 1 && g.type === 'home' && sim.loopSel[g.station]) a = 1;
@@ -876,25 +867,6 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     }
 
     sim.nextSignal = () => sim.signals.find(g => g.s > sim.head + 0.5);
-    /** the driver asks control to change the next signal. Safety interlocks still apply */
-    sim.toggleSignal = function () {
-      const g = this.nextSignal();
-      if (!g) { this.msg('No signal ahead.'); return false; }
-      const dist = g.s - this.head;
-      if (dist > 4000) { this.msg('The next signal is too far away to change.'); return false; }
-      aspects();
-      if (this.manual.has(g) || this.forced.has(g) || g.aspect === 0) {
-        this.manual.delete(g); this.forced.delete(g); aspects(); this.aspectT = 0.25;
-        if (g.aspect > 0) { this.msg(`Signal ${g.id} changed to ${['', 'YELLOW', 'DOUBLE YELLOW', 'GREEN'][g.aspect]}.`, 'good'); this.emit('points', {}); return true; }
-        const L = this.signals, end = L[L.indexOf(g) + 1] ? L[L.indexOf(g) + 1].s : g.s + 1500;
-        const why = this.ai.some(t => t.head > g.s && t.head - t.len < end) ? 'a train is in the section ahead' : g.gate && g.gate.closed < 0.97 ? 'the level crossing gate is not closed yet'
-          : g.type === 'starter' && g.station === S.length - 1 ? 'this is the end of the route' : 'wait until the station stop is finished';
-        this.msg(`Signal ${g.id} stays RED: ${why}.`, 'bad'); return false;
-      }
-      const v = Math.abs(this.v);
-      if (v > 0.5 && dist < v * v / 0.9 + 120) { this.msg('Too close to turn this signal red: the train could not stop in time.', 'bad'); return false; }
-      this.manual.add(g); aspects(); this.aspectT = 0.25; this.msg(`Signal ${g.id} changed to RED. Press the button again to clear it.`); this.emit('points', {}); return true;
-    };
     sim.nextStation = () => {
       let i = S.findIndex((q, k) => k >= from && sim.head < q.s + 346 && !sim.served[k] && !(k === from));
       if (i < 0) i = S.length - 1; return i;
@@ -2031,6 +2003,72 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     if (sky) { sky.sun.castShadow = !!size; if (size && sky.sun.shadow.mapSize.x !== size) { sky.sun.shadow.mapSize.setScalar(Math.min(size, renderer.capabilities.maxTextureSize)); if (sky.sun.shadow.map) { sky.sun.shadow.map.dispose(); sky.sun.shadow.map = null; } } sky.reflections = g.reflect === '1'; sky.rainAmount = +g.weather; }
     if (world) { const q = world.quality; if (!q.base) q.base = [q.ahead, q.behind]; q.ahead = q.base[0] * +g.view; q.behind = q.base[1] * +g.view; }
     if (scene) { const an = Math.min(+g.tex, renderer.capabilities.getMaxAnisotropy()); scene.traverse(o => { for (const m of [].concat(o.material || [])) { m.needsUpdate = true; for (const k of ['map', 'roughnessMap', 'emissiveMap']) { const t = m[k]; if (t && t.anisotropy !== an) { t.anisotropy = an; t.needsUpdate = true; } } } }); }
+  };
+})();
+</script>
+<script>
+/* Game-engine style screen effects: soft bloom, colour grading, sharpening and vignette.
+   The scene is drawn as usual, copied from the screen, and redrawn once with the effects. */
+(function () {
+  'use strict';
+  const RS = window.RS;
+
+  RS.createPost = function (renderer) {
+    const T = THREE, quad = new T.Mesh(new T.PlaneGeometry(2, 2)), scene = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    quad.frustumCulled = false; scene.add(quad);
+    const VERT = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+    const make = (uniforms, frag) => new T.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: 'varying vec2 v; ' + frag, depthTest: false, depthWrite: false });
+    // keep only the bright parts: sky glare, headlamps, signals and station lamps
+    const bright = make({ map: { value: null }, cut: { value: 0.8 } }, `uniform sampler2D map; uniform float cut;
+      void main() { vec3 c = texture2D(map, v).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(cut, 1.0, l), 1.0); }`);
+    const blur = make({ map: { value: null }, step: { value: new T.Vector2() } }, `uniform sampler2D map; uniform vec2 step;
+      void main() { vec3 c = texture2D(map, v).rgb * 0.227;
+        c += (texture2D(map, v + step * 1.385).rgb + texture2D(map, v - step * 1.385).rgb) * 0.316;
+        c += (texture2D(map, v + step * 3.231).rgb + texture2D(map, v - step * 3.231).rgb) * 0.0703;
+        gl_FragColor = vec4(c, 1.0); }`);
+    const final = make({ map: { value: null }, glow: { value: null }, texel: { value: new T.Vector2() }, bloom: { value: 0.3 } }, `uniform sampler2D map, glow; uniform vec2 texel; uniform float bloom;
+      void main() {
+        vec3 c = texture2D(map, v).rgb;
+        vec3 around = (texture2D(map, v + vec2(texel.x, 0.0)).rgb + texture2D(map, v - vec2(texel.x, 0.0)).rgb + texture2D(map, v + vec2(0.0, texel.y)).rgb + texture2D(map, v - vec2(0.0, texel.y)).rgb) * 0.25;
+        c += clamp(c - around, -0.08, 0.08) * 0.55;                       // crisper edges
+        c = 1.0 - (1.0 - c) * (1.0 - texture2D(glow, v).rgb * bloom);     // soft glow
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(l), c, 1.14);                                        // richer colour
+        c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);                        // gentle film contrast
+        c *= mix(vec3(0.96, 0.99, 1.05), vec3(1.05, 1.0, 0.94), smoothstep(0.1, 0.8, l)); // cool shadows, warm light
+        vec2 d = v - 0.5; c *= 1.0 - dot(d, d) * 0.24;                    // darker corners
+        gl_FragColor = vec4(c, 1.0);
+      }`);
+
+    const size = new T.Vector2(), origin = new T.Vector2();
+    let screen = null, a = null, b = null, w = 0, h = 0;
+    const release = () => { for (const x of [screen, a, b]) if (x) x.dispose(); screen = a = b = null; w = h = 0; };
+    function fit() {
+      renderer.getDrawingBufferSize(size); if (size.x === w && size.y === h) return;
+      release(); w = size.x; h = size.y;
+      screen = new T.FramebufferTexture(w, h); screen.minFilter = screen.magFilter = T.LinearFilter;
+      const opt = { depthBuffer: false }; a = new T.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), opt); b = a.clone();
+    }
+    const pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(scene, cam); };
+
+    return {
+      enabled: true, frames: 0,
+      /** night: 0..1, lamps glow more in the dark */
+      render(world, camera, night) {
+        renderer.info.autoReset = false; renderer.info.reset();
+        renderer.render(world, camera);
+        if (!this.enabled) return;
+        fit(); renderer.copyFramebufferToTexture(origin, screen);
+        bright.uniforms.map.value = screen; bright.uniforms.cut.value = 0.86 - 0.3 * (night || 0); pass(bright, a);
+        for (const r of [1, 2, 3.5]) {
+          blur.uniforms.map.value = a.texture; blur.uniforms.step.value.set(r / a.width, 0); pass(blur, b);
+          blur.uniforms.map.value = b.texture; blur.uniforms.step.value.set(0, r / a.height); pass(blur, a);
+        }
+        final.uniforms.map.value = screen; final.uniforms.glow.value = a.texture; final.uniforms.texel.value.set(1 / w, 1 / h); final.uniforms.bloom.value = 0.22 + 0.75 * (night || 0);
+        pass(final, null); this.frames++;
+      },
+      dispose() { release(); for (const m of [bright, blur, final]) m.dispose(); quad.geometry.dispose(); }
+    };
   };
 })();
 </script>
@@ -3735,8 +3773,8 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
       case 'wiper': K.wiper = !K.wiper; RS.audio.tone(700, 0.05, 0.12, 'square'); ui.toast('Wipers ' + (K.wiper ? 'ON' : 'OFF')); break;
       case 'cabl': K.cabLight = !K.cabLight; RS.audio.tone(800, 0.05, 0.12, 'square'); ui.toast('Cab lamp ' + (K.cabLight ? 'ON' : 'OFF') + (['cab', 'dash'].includes(G.cams.mode) ? '' : ' (seen in cabin view)')); break;
       case 'sand': K.sand = !K.sand; RS.audio.play('white', { vol: 0.12, lp: 3000 }); ui.toast('Sand ' + (K.sand ? 'ON' : 'OFF')); break;
-      case 'points': sim.togglePoints(); break;
-      case 'signal': sim.toggleSignal(); break;
+      
+      
       case 'emg': sim.toggleEmergency(); break;
       case 'brkUp': if (!K.emergency) { K.brake = Math.min(1, Math.round((K.brake + 0.15) * 100) / 100); K.throttle = 0; } break;
       case 'brkDown': if (!K.emergency) K.brake = Math.max(0, Math.round((K.brake - 0.15) * 100) / 100); break;
@@ -3752,7 +3790,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
   }
   ui.act = act;
 
-  const KEYS = { KeyW: 'thrUp', ArrowUp: 'thrUp', KeyS: 'thrDown', ArrowDown: 'thrDown', KeyB: 'brkUp', KeyV: 'brkDown', Space: 'emg', KeyL: 'head', KeyC: 'cam', KeyR: 'toggleDir', KeyN: 'neu', KeyP: 'panto', KeyK: 'wiper', KeyI: 'cabl', KeyX: 'sand', KeyT: 'points', KeyY: 'signal', KeyU: 'doors', KeyG: 'dynUp', KeyF: 'dynDown', KeyO: 'coach' };
+  const KEYS = { KeyW: 'thrUp', ArrowUp: 'thrUp', KeyS: 'thrDown', ArrowDown: 'thrDown', KeyB: 'brkUp', KeyV: 'brkDown', Space: 'emg', KeyL: 'head', KeyC: 'cam', KeyR: 'toggleDir', KeyN: 'neu', KeyP: 'panto', KeyK: 'wiper', KeyI: 'cabl', KeyX: 'sand', KeyU: 'doors', KeyG: 'dynUp', KeyF: 'dynDown', KeyO: 'coach' };
   const REPEAT = new Set(['thrUp', 'thrDown', 'brkUp', 'brkDown', 'dynUp', 'dynDown']);
   function moveKeys() {
     if (!G.cams) return; const m = G.cams.move, h = k => (held.has(k) ? 1 : 0);
@@ -3769,8 +3807,9 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     $('pTime').onchange = e => { if (e.target.value !== '') G.sim.env.time = +e.target.value; };
     $('pRate').onchange = e => (G.sim.env.timeRate = +e.target.value);
     const s = G.settings;
-    $('oTamil').value = s.tamilVoice === 'device' ? 'device' : 'recorded'; RS.graphics.show(G); $('oVolume').value = s.volume; $('oVoice').checked = s.voice; $('oUnlock').checked = s.unlockAll;
+    $('oTamil').value = s.tamilVoice === 'device' ? 'device' : 'recorded'; RS.graphics.show(G); $('oVolume').value = s.volume; $('oVoice').checked = s.voice; $('oUnlock').checked = s.unlockAll; $('oFx').checked = s.fx == null ? s.quality !== 'low' : !!s.fx;
     $('settings').querySelector('fieldset').addEventListener('change', e => RS.graphics.changed(e.target.id));
+    $('oFx').addEventListener('change', () => { s.fx = $('oFx').checked; G.save(); });
     $('settings').addEventListener('input', () => { s.tamilVoice = RS.audio.tamilVoice = $('oTamil').value; s.volume = +$('oVolume').value; s.voice = $('oVoice').checked; s.unlockAll = $('oUnlock').checked; RS.audio.setVolume(s.volume); RS.audio.voice = s.voice; G.save(); });
     for (const id of ['fRoute', 'fDir', 'fFrom', 'fTo', 'fTrain', 'fLoco', 'fCars']) $(id).addEventListener('change', () => refreshSetup(id));
     makeSlider('sThrottle', 'throttle'); makeSlider('sBrake', 'brake'); makeSlider('sDyn', 'dyn');
@@ -3898,8 +3937,6 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     sliders.throttle(K.throttle); sliders.brake(K.brake); sliders.dyn(K.dyn);
     cls('bHead', 'on', K.headlight); set('bHead', ['Light', 'Light dim', 'Light hi'][K.headlight]); cls('bPanto', 'on', sim.loco.kind === 'electric' && K.panto); $('bPanto').disabled = sim.loco.kind !== 'electric';
     cls('bWiper', 'on', K.wiper); cls('bCabl', 'on', K.cabLight); cls('bSand', 'on', K.sand); cls('bEmg', 'on', K.emergency);
-    const pi = sim.pointsStation(); set('bPoints', pi >= 0 && sim.loopSel[pi] ? 'Next: PF 2' : 'Next: PF 1'); cls('bPoints', 'on', pi >= 0 && sim.loopSel[pi]);
-    const nx = sim.nextSignal(), na = nx ? nx.aspect : 3; set('bSignal', 'Signal: ' + ['RED', 'YELLOW', '2 YEL', 'GREEN'][na]); $('bSignal').style.color = ['#ff6a5e', '#ffd23f', '#ffe27a', '#5ee08a'][na]; $('bSignal').disabled = !nx;
     html('info', `<div>${esc(sim.train.no)} ${esc(sim.train.name)}</div><div class="k">${sim.loco.name} #${sim.loco.number}${sim.bankers ? ` + ${sim.bankers} rear loco` + (sim.bankers > 1 ? 's' : '') : ''}</div><div class="k">${sim.vehicles.filter(v => v.type === 'coach').length} vehicles · ${Math.round(sim.totalMass)} t · ${Math.round(sim.trainLen)} m</div><div class="k">${esc(S[sim.from].name)} → ${esc(S[sim.to].name)}</div><div class="k">Limit reason: ${esc(lim.why)}</div>`);
     let hint = '';
     if (K.emergency) hint = Math.abs(sim.v) < 0.1 ? 'Press SPACE / EMERG to reset the emergency brake' : 'Emergency braking';
@@ -3946,11 +3983,14 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
 
   let renderer, scene, camera, world, sky, models, cab, interiors, aiModels, headSpot, fillSpot, beam, spark, last = 0, hudT = 0, origin = null, coachIndex = 1, crowd, res = { scale: 1, t: 0, n: 0, hold: 0, before: 0 }, ride = { v: 0, a: 0 }, door = { still: 0, shown: false }, announced, rafId = 0;
 
+  let post = null;
+
   function initRenderer() {
     const canvas = document.getElementById('view');
     if (!document.createElement('canvas').getContext('webgl2')) throw new Error('this browser has no WebGL 2. Update Chrome or Safari, or turn on hardware acceleration');
     renderer = new T.WebGLRenderer({ canvas, antialias: RS.graphics.get(G).aa === '1', powerPreference: 'high-performance' });
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    post = RS.createPost(renderer);
     G.renderer = renderer;
     window.addEventListener('resize', resize);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ui.toast('Graphics context lost. Choose Menu, then Restart.', 'bad', 9000); });
@@ -3961,7 +4001,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
   }
 
-  G.applyGraphics = () => { res.scale = 1; res.before = 0; if (!renderer || !scene) { showFps(); return; } resize(); RS.graphics.live(G, renderer, scene, world, sky); renderer.render(scene, camera); showFps(); };
+  G.applyGraphics = () => { res.scale = 1; res.before = 0; if (!renderer || !scene) { showFps(); return; } resize(); RS.graphics.live(G, renderer, scene, world, sky); post.render(scene, camera, sky.night); showFps(); };
   function showFps() { const el = document.getElementById('fps'), on = !!(G.sim && RS.graphics.get(G).fps); el.hidden = !on; if (on) { const gl = renderer.getContext(); el.textContent = `${G.fps ? Math.round(G.fps) : '–'} fps · ${gl.drawingBufferWidth}×${gl.drawingBufferHeight}`; } }
 
   function teardown() {
@@ -4239,7 +4279,8 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     if (spark.userData.t > 0) { spark.userData.t -= dt; const p = models[0].group.localToWorld(new T.Vector3(0, 5.7, -models[0].len / 2 + 3.5)); spark.position.copy(p); spark.intensity = 120 * Math.random() * (0.3 + night); } else spark.intensity = 0;
     if (!G.paused) { events(); sound(dt, cs, camTunnel, inside); }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; ui.hud(G); }
-    renderer.render(scene, camera);
+    post.enabled = G.settings.fx == null ? G.settings.quality !== 'low' : !!G.settings.fx; G.post = post;
+    post.render(scene, camera, sky.night);
     G.frames++;
   };
 
