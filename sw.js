@@ -1,5 +1,5 @@
 // offline support: page is network-first so updates arrive, everything else is cache-first
-const CACHE = 'bharatrail-7366bc1617';
+const CACHE = 'bharatrail-ac75a0cc5e';
 const ASSETS = ["./","index.html","three.min.js","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('bharatrail-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
