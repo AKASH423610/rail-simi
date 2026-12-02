@@ -2104,10 +2104,10 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       B.box(2.5, 9.3, 0, 9, 18.6, 22, 0xf1e7d0, m.matte); B.cyl(2.5, 23, 0, 11.5, 5.6, pink, m.paint, 'y', 0.2, 4);   // centre pavilion and pyramid roof
       for (const z of [-9, -4.5, 0, 4.5, 9]) B.cyl(8.4, 3, z, 0.4, 6, 0xf4ecd8);                                       // porch columns
       B.box(8.3, 6.4, 0, 4, 0.7, 22, band);
-      B.box(7.1, 17.4, 0, 0.3, 2.4, 18.5, 0xf4ecd8);                                         // sign wall
+      B.box(7.1, 15.2, 0, 0.3, 7.6, 21, 0xf4ecd8);                                          // sign wall (the boards sit on it, below the roof)
       { const h = new c.T.Group(); h.position.set(...c.pos); h.rotation.y = c.heading;
-        const sign = (txt, w, hgt, bg, y) => { const p = new c.T.Mesh(new c.T.PlaneGeometry(w, hgt), new c.T.MeshBasicMaterial({ map: c.gfx.board(txt, bg, '#ffffff', 512, Math.round(512 * hgt / w)), toneMapped: false })); p.userData.ownMaterial = true; p.position.set(7.35, y, 0); p.rotation.y = Math.PI / 2; h.add(p); };
-        sign(["ST.XAVIER'S"], 9.5, 2.3, '#b3202a', 21); sign(['CATHOLIC COLLEGE OF ENGINEERING'], 17, 1.4, '#f1e7d0', 17.4);
+        const sign = (txt, w, hgt, bg, y) => { const p = new c.T.Mesh(new c.T.PlaneGeometry(w, hgt), new c.T.MeshBasicMaterial({ map: c.gfx.board(txt, bg, '#ffffff', 1024, Math.round(1024 * hgt / w)), toneMapped: false })); p.userData.ownMaterial = true; p.position.set(7.4, y, 0); p.rotation.y = Math.PI / 2; h.add(p); };
+        sign(["ST.XAVIER'S"], 20, 4.2, '#b3202a', 16.6); sign(['CATHOLIC COLLEGE OF ENGINEERING'], 20, 2.2, '#f1e7d0', 13.0);
         c.group.add(h); }
       // fountain, palms and trees on the lawn
       B.cyl(26, 0.7, 0, 4.4, 1.2, 0xc9c2b2); B.cyl(26, 1.1, 0, 3.6, 0.5, 0x3aa0c0, m.glow); B.cyl(26, 2.4, 0, 0.5, 2.6, 0xd8d2c4);
