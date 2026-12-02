@@ -2372,6 +2372,13 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     winter: { ground: 0xdde0d6, leaf: 0xbfd0c0, mix: 0.45 }
   };
 
+  // station buildings modelled on the real ones: wall colour, trim, roof
+  const REAL = {
+    'Madurai Jn': { wall: 0xe4bd6a, wall2: 0xeed08a, trim: 0x8a3b24, dome: 0xb5532f, arch: true },
+    'Tirunelveli Jn': { wall: 0xe9dcb4, wall2: 0xf1e7c8, trim: 0x9a4a2c, tile: 0xa8442a },
+    'Nagercoil Jn': { wall: 0xd98a4e, wall2: 0xe8a566, trim: 0x7d2f20, tile: 0x9a3a26 },
+    'Kanniyakumari': { wall: 0xf1ebdd, wall2: 0xf7f2e6, trim: 0x8e2a22, dome: 0xb9452f, arch: true }
+  };
   RS.createWorld = function (scene, sim, quality) {
     const track = sim.track, S = track.stations, season = SEASON[sim.env.season] || SEASON.summer;
     const root = new T.Group(); scene.add(root);
@@ -2801,11 +2808,20 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
         // main building, signal cabin, water tank, yard wagons
         const bs = q.s - 40;
         if (bs >= s0 && bs < s1) {
-          const big = q.halt, len = big ? 110 : 42, floors = big ? 3 : 1, wall = [0xd9a066, 0xc96a52, 0xe6d3a8, 0xb9503c][q.index % 4];
+          const big = q.halt, len = big ? 110 : 42, floors = big ? 3 : 1, wall = REAL[q.name] ? REAL[q.name].wall : [0xd9a066, 0xc96a52, 0xe6d3a8, 0xb9503c][q.index % 4];
           at(bs, 61, -0.7);
           B.box(0, 1.0, 0, 12.6, 2.0, len + 1, 0x8d8072); B.box(0, 2 + floors * 2, 0, 12, floors * 4, len, wall); B.box(0, 2.2 + floors * 4, 0, 13, 0.5, len + 1.5, 0xf0e8d6);
           for (let f = 0; f < floors; f++) for (let z = -len / 2 + 2.5; z < len / 2 - 1; z += 4) { for (const x of [-6.05, 6.05]) { B.box(x, 3.9 + f * 4, z, 0.1, 2.0, 1.7, 0x223038, M.window); B.box(x, 5.1 + f * 4, z, 0.25, 0.25, 2.1, 0xf0e8d6); } }
           for (const z of big ? [-len / 2 + 6, 0, len / 2 - 6] : [0]) { B.box(0, 3.5 + floors * 4, z, 7, 2.6, 7, wall); B.cyl(0, 6 + floors * 4, z, 3.2, 2.6, 0x9a3f2c, m.matte, 'y', 0.2, 8); B.cyl(0, 8 + floors * 4, z, 0.18, 1.6, 0xd8a92a, m.metal); }
+          if (REAL[q.name]) { // real station look: porch with columns, towers, roof style
+            const R = REAL[q.name], top = 2 + floors * 4, trim = R.trim, white = 0xf4efe3;
+            B.box(7.6, 3.2, 0, 3.4, 6.4, 20, R.wall2 || wall); B.box(9.4, 6.6, 0, 4.6, 0.7, 22, trim); B.box(9.4, 7.3, 0, 4.2, 0.5, 21, white);
+            for (let z = -8.5; z <= 8.6; z += 2.85) B.cyl(10.9, 3.2, z, 0.42, 6.4, white);
+            for (const z of [-3.2, 3.2]) B.box(9.3, 2.0, z, 0.2, 3.4, 2.2, 0x2a2018, m.dark);
+            for (const z of [-len / 2 + 3, len / 2 - 3]) { B.box(0, top + 2, z, 8, 4, 6, R.wall2 || wall); B.cyl(0, top + 5.7, z, 3.6, 3.4, R.dome || 0xa8402a, m.matte, 'y', R.tile ? 3.6 : 0.3, R.tile ? 4 : 10); }
+            if (R.tile) for (let i = 0; i < 4; i++) B.box(0, top + 0.9 + i * 0.75, 0, 12.4 - i * 3, 0.8, len + 1 - i * 1, R.tile, m.matte);   // red-tiled sloping roof
+            if (R.arch) { B.box(11.3, 8.6, 0, 0.3, 2.6, 8, white); B.cyl(11.5, 10.2, 0, 4, 0.4, white, m.paint, 'z', 4, 14); }
+          }
           done();
           const t1 = gfx.boardMesh(RS.i18n.signLines(q), '#8e1f14', '#fff1c4', 18, 3.0, 1024, 176); t1.position.set(...P(bs, 54.9, floors * 4 + 0.1)); t1.rotation.y = heading(bs) + Math.PI / 2; group.add(t1);
         }
@@ -4422,7 +4438,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
       The same rakes are moved to whichever station is nearest */
   const YARD = [ // line, train, coaches, time offset in its running cycle
     { lat: RS.YARD_LATS[0], train: 'vandebharat', n: 8, phase: 12 }, { lat: RS.YARD_LATS[2], train: 'amrit', n: 8, phase: 62 }, { lat: RS.YARD_LATS[1], train: 'mail', n: 8, phase: 88 }, { lat: RS.LOOP2_LAT, train: 'coal', n: 14, phase: 35, loop2: true }]; // goods train on the second loop
-  let yard = [];
+  let yard = []; Object.defineProperty(G, 'yard', { get: () => yard });
   function buildYard() {
     const count = { low: 1, medium: 2, high: 4 }[G.settings.quality] || 2;
     yard = YARD.slice(0, count).map(y => {
@@ -4462,7 +4478,11 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     for (const y of yard) {
       // the second loop is shorter, and its ends curve into the first loop
       const lat = y.loop2 ? s => { const j = RS.clamp((425 - Math.abs(s - q.s)) / 100, 0, 1), u = j * j * (3 - 2 * j), a = sim.track.loopLat(q.index, s); return a + (RS.LOOP2_LAT - RS.LOOP_LAT) * u; } : () => y.lat;
-      const far = Math.max(60, (y.loop2 ? 330 : 515) - y.len / 2), run = shuttle(sim.elapsed + y.phase, far);
+      // the goods train on the second loop runs out through the loop's end and joins the main line when the main line is free (your train is on a loop)
+      let target = (y.loop2 ? (sim.loopSel[q.index] ? 800 : 330) : 515) - y.len / 2; target = Math.max(60, target);
+      const dtY = Math.min(0.5, Math.max(0, sim.elapsed - (y.lastT == null ? sim.elapsed : y.lastT))); y.lastT = sim.elapsed;
+      y.far = y.far == null || y.station !== q.index ? target : y.far + RS.clamp(target - y.far, -dtY * 35, dtY * 35);
+      const far = y.far, run = shuttle(sim.elapsed + y.phase, far);
       const head = q.s + y.len / 2 + run.d;
       const moved = y.station === q.index && y.head != null ? head - y.head : 0; y.head = head; y.station = q.index; y.spin += moved; y.moving = Math.abs(moved) > 1e-4;
       for (const c of y.cars) {
