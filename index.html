@@ -2343,6 +2343,88 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 })();
 </script>
 <script>
+/* Life around the stations: cars and Tamil Nadu buses on the station road, and flocks of birds in the sky. */
+(function () {
+  'use strict';
+  const RS = window.RS, T = THREE;
+  const ROAD_LAT = 77.5, LANE = [75.6, 79.4], FROM = -400, LEN = 700;
+
+  RS.createLife = function (scene, G, quality) {
+    const gfx = RS.gfx, rng = RS.rng(77), root = new T.Group(); scene.add(root);
+    const std = (color, o) => new T.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.25 }, o));
+    const dark = std(0x10151a, { roughness: 0.2, metalness: 0.5 }), tyre = std(0x15161a, { roughness: 0.9, metalness: 0 }), lampW = new T.MeshBasicMaterial({ color: 0xfff1c8, toneMapped: false }), lampR = new T.MeshBasicMaterial({ color: 0xc01810, toneMapped: false });
+    const box = (g, x, y, z, w, h, d, mat) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
+    const wheel = (g, x, y, z, r) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, 0.26, 14), tyre); m.rotation.z = Math.PI / 2; m.position.set(x, y, z); g.add(m); };
+
+    function car(color) {
+      const g = new T.Group(), body = std(color);
+      box(g, 0, 0.62, 0, 1.75, 0.6, 4.3, body); box(g, 0, 1.12, -0.1, 1.55, 0.5, 2.3, dark); box(g, 0, 1.02, 1.55, 1.7, 0.1, 1.2, body); box(g, 0, 0.98, -1.75, 1.7, 0.1, 0.9, body);
+      for (const x of [-0.7, 0.7]) { box(g, x, 0.7, 2.16, 0.36, 0.14, 0.04, lampW); box(g, x, 0.7, -2.16, 0.36, 0.14, 0.04, lampR); for (const z of [-1.4, 1.4]) wheel(g, x * 1.22, 0.3, z, 0.3); }
+      g.userData.len = 4.3; return g;
+    }
+    const DEST = ['சென்னை', 'மதுரை', 'திருநெல்வேலி', 'நாகர்கோவில்', 'திருச்சி', 'கோயம்புத்தூர்', 'தூத்துக்குடி', 'கன்னியாகுமரி'];
+    function bus(k) {
+      const g = new T.Group(), top = std(0xf3f1e6), low = std(k % 2 ? 0x1f7a3a : 0x1d4f9a), L = 10.6;
+      box(g, 0, 1.25, 0, 2.5, 1.5, L, low); box(g, 0, 2.7, 0, 2.5, 1.4, L, top); box(g, 0, 2.62, 0, 2.54, 0.85, L - 1.2, dark); box(g, 0, 3.42, 0, 2.3, 0.1, L - 0.4, std(0xdfddd0));
+      box(g, 0, 1.55, 0, 2.54, 0.12, L, std(0xe9b830));                                                   // yellow stripe
+      for (const x of [-1.05, 1.05]) { box(g, x, 0.85, L / 2 + 0.02, 0.4, 0.2, 0.05, lampW); box(g, x, 0.85, -L / 2 - 0.02, 0.4, 0.2, 0.05, lampR); for (const z of [-3.4, 3.3]) { wheel(g, x * 1.2, 0.5, z, 0.52); } }
+      const side = new T.MeshBasicMaterial({ map: gfx.board(['TNSTC'], k % 2 ? '#1f7a3a' : '#1d4f9a', '#ffffff', 256, 64), toneMapped: false }), front = new T.MeshBasicMaterial({ map: gfx.board([DEST[k % DEST.length]], '#111111', '#ffcf3a', 256, 64), toneMapped: false });
+      for (const s of [-1, 1]) { const p = new T.Mesh(new T.PlaneGeometry(3.4, 0.85), side); p.position.set(s * 1.27, 1.2, -1.4); p.rotation.y = s * Math.PI / 2; g.add(p); }
+      const f = new T.Mesh(new T.PlaneGeometry(1.9, 0.5), front); f.position.set(0, 3.2, L / 2 + 0.03); g.add(f);
+      g.userData.len = L; return g;
+    }
+    const COL = [0xf2f2f0, 0xf2f2f0, 0xf2f2f0, 0xb9bec4, 0x7e1f1f, 0x1f3f7a, 0x2b2d30, 0xd2d6d9, 0xc9302c, 0x3d6b4f];
+    const nCar = { low: 3, medium: 5, high: 8 }[quality] || 5, nBus = { low: 1, medium: 2, high: 3 }[quality] || 2;
+    // two lanes (left-hand traffic): lane 0 runs forward along the track, lane 1 runs back. Vehicles in a lane share one speed so they never overlap.
+    const lanes = [0, 1].map(i => ({ dir: i ? -1 : 1, lat: LANE[i], u: rng() * LEN, items: [] })), all = [];
+    const total = nCar + nBus; for (let i = 0; i < total; i++) { const isBus = i % 4 === 3 && lanes.reduce((n, l) => n + l.items.filter(v => v.bus).length, 0) < nBus, g = isBus ? bus(i) : car(COL[i % COL.length]); g.visible = false; root.add(g); const ln = lanes[i % 2], v = { g, bus: isBus, lane: ln, off: 0 }; ln.items.push(v); all.push(v); }
+    for (const ln of lanes) ln.items.forEach((v, i) => (v.off = (i + rng() * 0.4) * LEN / Math.max(1, ln.items.length)));
+
+    // birds: small flocks gliding and flapping
+    const wingMat = new T.MeshBasicMaterial({ color: 0x2b2b2b, side: T.DoubleSide }), bodyMat = new T.MeshBasicMaterial({ color: 0x1d1d1d }), white = new T.MeshBasicMaterial({ color: 0xf1f1ea, side: T.DoubleSide });
+    const wingGeo = new T.BufferGeometry(); wingGeo.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0.14, 1.0, 0, 0.02, 0, 0, -0.16, 0, 0, 0.14, 0, 0, -0.16, 1.0, 0, -0.1], 3)); wingGeo.computeVertexNormals();
+    const nFlock = { low: 1, medium: 2, high: 3 }[quality] || 2, flocks = [];
+    for (let f = 0; f < nFlock; f++) {
+      const fl = { x: 0, z: 0, y: 0, h: 0, sp: 9 + rng() * 4, birds: [], ready: false, white: rng() < 0.4 }, n = 5 + Math.floor(rng() * 4);
+      for (let i = 0; i < n; i++) {
+        const g = new T.Group(), mat = fl.white ? white : wingMat, wl = new T.Mesh(wingGeo, mat), wr = new T.Mesh(wingGeo, mat); wr.scale.x = -1;
+        const body = new T.Mesh(new T.BoxGeometry(0.1, 0.1, 0.34), fl.white ? white : bodyMat); g.add(wl, wr, body); g.scale.setScalar(fl.white ? 1.9 : 1.6); g.visible = false; root.add(g);
+        const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); fl.birds.push({ g, wl, wr, ox: k * 2.4, oz: -Math.abs(k) * 2.2 - rng(), oy: rng() * 1.5, ph: rng() * 6.28 });
+      }
+      flocks.push(fl);
+    }
+    const P = new T.Vector3();
+    function update(dt, origin, sim, camPos, camS, night, interior, camDir) {
+      // ---- road traffic near the nearest station
+      const S = sim.track.stations; let q = null, best = 1e9; for (const x of S) { const d = Math.abs(x.s - camS); if (d < best) { best = d; q = x; } }
+      const road = q && best < 900 && q.name !== 'Kanniyakumari' && !interior;
+      for (const ln of lanes) ln.u = (ln.u + (9 + 3 * Math.sin(sim.elapsed / 7 + ln.dir)) * dt) % LEN;
+      for (const v of all) {
+        v.g.visible = !!road; if (!road) continue;
+        const u = (v.lane.u + v.off) % LEN, s = q.s + FROM + (v.lane.dir > 0 ? u : LEN - u), t = sim.track.at(s, {}), up = G.world.ground(s, v.lane.lat, t) - t.y + 0.1, p = sim.track.point(s, v.lane.lat, up);
+        v.g.position.set(p.x - origin.x, p.y - origin.y, p.z - origin.z); v.g.rotation.y = t.h + (v.lane.dir > 0 ? 0 : Math.PI);
+        const lamps = night > 0.4; v.g.traverse(o => { if (o.material === lampW) o.visible = true; });
+      }
+      // ---- birds (daylight only)
+      const day = night < 0.55 && !sim.env.rain;
+      const dir = camDir, cx = camPos.x + origin.x, cy = camPos.y + origin.y, cz = camPos.z + origin.z, time = sim.elapsed;
+      for (const fl of flocks) {
+        const far = Math.hypot(fl.x - cx, fl.z - cz) > 260;
+        if (!fl.ready || far) { const look = Math.atan2(dir.x, dir.z) + (rng() - 0.5) * 1.1, r = 70 + rng() * 80; fl.x = cx + Math.sin(look) * r; fl.z = cz + Math.cos(look) * r; fl.y = cy + 12 + rng() * 35; fl.h = look + (rng() < 0.5 ? 1 : -1) * (1.2 + rng() * 0.4); fl.ready = true; }
+        fl.x += Math.sin(fl.h) * fl.sp * dt; fl.z += Math.cos(fl.h) * fl.sp * dt; fl.h += Math.sin(time * 0.13 + fl.sp) * 0.05 * dt;
+        for (const b of fl.birds) {
+          b.g.visible = day; if (!day) continue;
+          const c = Math.cos(fl.h), s = Math.sin(fl.h), bob = Math.sin(time * 1.6 + b.ph) * 0.8;
+          b.g.position.set(fl.x + b.ox * c + b.oz * s - origin.x, fl.y + b.oy + bob - origin.y, fl.z - b.ox * s + b.oz * c - origin.z); b.g.rotation.y = fl.h;
+          const flap = Math.sin(time * 8 + b.ph) * 0.65, glide = Math.sin(time * 0.4 + b.ph) > 0.55 ? 0.12 : flap; b.wl.rotation.z = glide; b.wr.rotation.z = -glide;
+        }
+      }
+    }
+    return { update, flocks, dispose() { scene.remove(root); } };
+  };
+})();
+</script>
+<script>
 /* World streaming: terrain, track, overhead wires, stations, signals, crossings, bridges, tunnels, scenery */
 (function () {
   const RS = window.RS, T = THREE, gfx = RS.gfx, { clamp, smooth } = RS;
@@ -2822,8 +2904,50 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
             if (R.tile) for (let i = 0; i < 4; i++) B.box(0, top + 0.9 + i * 0.75, 0, 12.4 - i * 3, 0.8, len + 1 - i * 1, R.tile, m.matte);   // red-tiled sloping roof
             if (R.arch) { B.box(11.3, 8.6, 0, 0.3, 2.6, 8, white); B.cyl(11.5, 10.2, 0, 4, 0.4, white, m.paint, 'z', 4, 14); }
           }
+          { // station road, car park, autos and two-wheelers behind the building (away from the track)
+            const r = RS.rng(q.index * 31 + 7), L2 = len + 100;
+            B.box(-9.5, 0.05, 0, 6, 0.1, len + 4, 0xb9b3a6);                                                      // forecourt
+            B.box(-25.5, 0.06, 0, 10, 0.12, L2, 0x35373a); B.box(-20.3, 0.1, 0, 0.5, 0.2, L2, 0xc9c4b8); B.box(-30.7, 0.1, 0, 0.5, 0.2, L2, 0xc9c4b8);   // road and kerbs
+            for (let z = -L2 / 2 + 3; z < L2 / 2 - 2; z += 7) B.box(-25.5, 0.13, z, 0.2, 0.02, 3.2, 0xf1e9c8);          // centre dashes
+            B.box(-15, 0.07, 0, 12, 0.1, len - 6, 0x4a4c50);                                                           // parking bays
+            for (let z = -len / 2 + 5; z <= len / 2 - 4; z += 3.1) B.box(-15, 0.14, z, 11, 0.02, 0.12, 0xf4f1e6);      // bay lines
+            const cols = [0xf2f2f0, 0x8a1f24, 0x1f3f7a, 0x2b2d30, 0xb8bcc0, 0x2f6b4a, 0xd9b441];
+            for (let z = -len / 2 + 6.5; z <= len / 2 - 5; z += 3.1) {
+              const k = r();
+              if (k < 0.42) { const c = cols[Math.floor(r() * cols.length)], xc = -12.8 - r() * 0.3; B.box(xc, 0.7, z, 4.1, 0.85, 1.75, c, m.paint); B.box(xc - 0.1, 1.45, z, 2.2, 0.65, 1.6, 0x23323f, m.dark); for (const dx of [-1.3, 1.3]) for (const dz of [-0.85, 0.85]) B.cyl(xc + dx, 0.33, z + dz, 0.33, 0.22, 0x151515, m.dark, 'z'); }
+              else if (k < 0.62) { const xc = -12.5; B.box(xc, 0.95, z, 2.7, 1.1, 1.3, 0xf2c21b, m.paint); B.box(xc, 1.7, z, 2.2, 0.3, 1.3, 0x15130f); for (const dz of [-0.7, 0.7]) B.cyl(xc + 0.9, 0.28, z + dz, 0.28, 0.2, 0x151515, m.dark, 'z'); }
+              else if (k < 0.82) { for (let j = 0; j < 2; j++) { const zz = z - 0.7 + j * 1.4, c = cols[Math.floor(r() * cols.length)]; B.box(-12.6, 0.7, zz, 1.9, 0.35, 0.45, c, m.paint); B.box(-12.9, 1.0, zz, 0.7, 0.45, 0.4, 0x222222); B.cyl(-11.8, 0.3, zz, 0.3, 0.12, 0x151515, m.dark, 'z'); B.cyl(-13.4, 0.3, zz, 0.3, 0.12, 0x151515, m.dark, 'z'); } }
+            }
+            for (let z = -L2 / 2 + 6; z < L2 / 2; z += 22) { B.cyl(-20, 3.6, z, 0.09, 7.2, 0x7d868b, m.metal); B.box(-21.4, 7.2, z, 2.6, 0.14, 0.3, 0x7d868b, m.metal); B.box(-22.6, 7.05, z, 0.5, 0.12, 0.5, 0xfff0c0, m.glow); }
+            for (const z of [-len / 2 + 2, len / 2 - 2]) { B.cyl(-8, 1.6, z, 0.1, 3.2, 0x4f5a60, m.metal); }
+          }
           done();
+          { const p = gfx.boardMesh(['PARKING'], '#1d4e89', '#ffffff', 5, 1.4, 512, 144); p.position.set(...P(bs, 61 + 8, 3.3)); p.rotation.y = heading(bs) - Math.PI / 2; group.add(p); }
           const t1 = gfx.boardMesh(RS.i18n.signLines(q), '#8e1f14', '#fff1c4', 18, 3.0, 1024, 176); t1.position.set(...P(bs, 54.9, floors * 4 + 0.1)); t1.rotation.y = heading(bs) + Math.PI / 2; group.add(t1);
+        }
+        // station road, pavement, street lamps, and a car park with parked cars (not at the sea-side terminus)
+        if (q.name !== 'Kanniyakumari') {
+          const gy = (sc, lat) => { const t = track.at(sc, {}); return ground(sc, lat, t) - t.y; }, rr = RS.rng(q.index * 977 + 13), CARS = [0xf2f2f0, 0xf2f2f0, 0xf2f2f0, 0xb9bec4, 0x7e1f1f, 0x1f3f7a, 0x2b2d30, 0xd2d6d9, 0xc9302c, 0x3d6b4f, 0xe9b830];
+          for (let a = Math.max(s0, q.s - 400); a < Math.min(s1, q.s + 300); a += 20) {
+            const sc = a + 10; if (sc >= s1) break; at(sc, 77.5, gy(sc, 77.5) + 0.03);
+            B.box(0, 0.05, 0, 9, 0.1, 20.4, 0x38393c, m.matte); for (const x of [-4.8, 4.8]) B.box(x, 0.09, 0, 0.6, 0.18, 20.4, 0xb4afa2, m.matte);
+            B.box(0, 0.108, -5, 0.14, 0.02, 4.5, 0xe8e4d0, m.matte); B.box(0, 0.108, 5, 0.14, 0.02, 4.5, 0xe8e4d0, m.matte);
+            if (Math.round(sc / 20) % 2 === 0) { const x = 5.6; B.cyl(x, 3.6, 0, 0.09, 7.2, 0x6c7378, m.metal); B.box(x - 1.4, 7.2, 0, 2.8, 0.12, 0.35, 0x6c7378, m.metal); B.box(x - 2.7, 7.08, 0, 0.7, 0.14, 0.4, 0xfff0c0, m.glow); }
+            done();
+          }
+          for (let a = Math.max(s0, q.s - 140); a < Math.min(s1, q.s + 6); a += 9) {
+            const sc = a + 4.5; if (sc >= s1) break; at(sc, 94, gy(sc, 94) + 0.02);
+            B.box(0, 0.05, 0, 20, 0.1, 9.2, 0x4a4c50, m.matte); B.box(-10.5, 0.06, 0, 1.0, 0.12, 9.2, 0x8a7f6a, m.matte);
+            for (const z of [-4.5, -1.5, 1.5, 4.5]) for (const x of [-5.4, 5.4]) B.box(x, 0.105, z, 4.6, 0.02, 0.1, 0xe8e4d0, m.matte);
+            for (const z of [-3, 0, 3]) for (const x of [-5.4, 5.4]) if (rr() > 0.32) {
+              const c = CARS[Math.floor(rr() * CARS.length)], f = x > 0 ? 1 : -1;
+              B.box(x, 0.62, z, 4.3, 0.6, 1.75, c, m.paint); B.box(x - 0.1 * f, 1.12, z, 2.3, 0.5, 1.55, 0x1b2630, m.matte); B.box(x + 1.55 * f, 1.02, z, 1.2, 0.1, 1.7, c, m.paint);
+              for (const dx of [-1.4, 1.4]) for (const dz of [-0.85, 0.85]) B.cyl(x + dx, 0.29, z + dz, 0.29, 0.2, 0x15161a, m.matte, 'z');
+            }
+            done();
+          }
+          for (let a = Math.max(s0, q.s - 140); a < Math.min(s1, q.s + 6); a += 9) { const sc = a + 4.5; if (sc >= s1) break; at(sc, 83.5, gy(sc, 83.5) + 0.02); B.box(0, 0.05, 0, 3.4, 0.1, 9.2, 0x4a4c50, m.matte); done(); } // entrance to the car park
+          for (let a = Math.max(s0, q.s - 60); a < Math.min(s1, q.s - 4); a += 8) { const sc = a + 4; if (sc >= s1) break; at(sc, 70, gy(sc, 70) + 0.02); B.box(0, 0.04, 0, 5, 0.08, 8.2, 0xaaa496, m.matte); done(); } // pavement in front of the station
         }
         const cs = q.s - 440;
         if (cs >= s0 && cs < s1) { at(cs, -41, -0.7); B.box(0, 3.4, 0, 4.4, 6.8, 6.4, 0xc9a46a); B.box(0, 7.9, 0, 5.2, 2.2, 7.2, 0xd9d2bc); for (const x of [-2.62, 2.62]) B.box(x, 8.0, 0, 0.08, 1.4, 6.6, 0x223038, M.window); for (const z of [-3.62, 3.62]) B.box(0, 8.0, z, 4.6, 1.4, 0.08, 0x223038, M.window); B.box(0, 9.25, 0, 6, 0.4, 8, 0x8a3b28); B.box(0, 13, 0, 0.2, 7.5, 0.2, 0xbbbbbb, m.metal); done(); const sb = gfx.boardMesh(['SIGNAL CABIN', q.name.toUpperCase()], '#ffffff', '#111111', 4, 1.2); sb.position.set(...P(cs - 3.75, -41, 5)); sb.rotation.y = heading(cs) + Math.PI; group.add(sb); }
@@ -2844,7 +2968,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       // ----- countryside -----
       const veg2 = { broad: [], palm: [], pine: [], bush: [], grass: [] };
       const bio = BIOME[track.sectionAt(s0 + CH / 2).biome] || BIOME.farm;
-      const clearOf = (s, lat) => !marks.some(k => (k.kind === 'sea' ? s > k.s - 430 && s < k.s + 400 && lat > k.lat0 - 4 : Math.abs(s - k.s) < k.r && Math.abs(lat - k.lat) < k.r)) && !track.inTunnel(s) && !track.inTunnel(s + 15) && !track.inTunnel(s - 15) && !track.inBridge(s) && !track.bridges.some(b => s > b.a - 25 && s < b.b + 25) && !(stationAt(s, 730) && lat > -55 && lat < 82) && !sim.crossings.some(x => Math.abs(s - x.s) < 14);
+      const clearOf = (s, lat) => !marks.some(k => (k.kind === 'sea' ? s > k.s - 430 && s < k.s + 400 && lat > k.lat0 - 4 : Math.abs(s - k.s) < k.r && Math.abs(lat - k.lat) < k.r)) && !track.inTunnel(s) && !track.inTunnel(s + 15) && !track.inTunnel(s - 15) && !track.inBridge(s) && !track.bridges.some(b => s > b.a - 25 && s < b.b + 25) && !(stationAt(s, 730) && lat > -55 && lat < 118) && !sim.crossings.some(x => Math.abs(s - x.s) < 14);
       const sideLat = (min, span) => { const left = R() < 0.5, d = min + Math.pow(R(), 1.5) * span; return left ? -d : d + 3; };
       // fields
       const fieldCols = [0x5d7c36, 0x76883f, 0xa89455, 0x6a533c, 0x48703a, 0x8a9150];
@@ -4268,7 +4392,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
   })();
   G.save = () => store.set({ settings: G.settings, progress: G.progress });
 
-  let renderer, scene, camera, world, sky, models, cab, interiors, aiModels, headSpot, fillSpot, beam, spark, last = 0, hudT = 0, origin = null, coachIndex = 1, crowd, res = { scale: 1, t: 0, n: 0, hold: 0, before: 0 }, ride = { v: 0, a: 0 }, door = { still: 0, shown: false }, announced, rafId = 0;
+  let renderer, scene, camera, world, sky, models, cab, interiors, aiModels, headSpot, fillSpot, beam, spark, last = 0, hudT = 0, origin = null, life = null, coachIndex = 1, crowd, res = { scale: 1, t: 0, n: 0, hold: 0, before: 0 }, ride = { v: 0, a: 0 }, door = { still: 0, shown: false }, announced, rafId = 0;
 
   let post = null;
 
@@ -4296,7 +4420,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     if (!scene) return;
     // a run that failed part-way has only some of these
     for (const part of [world, crowd, sky]) if (part) part.dispose();
-    RS.gfx.dispose(scene); yard = []; world = crowd = sky = scene = null; G.sim = null; G.cams = null; RS.models.coachMaterials.length = 0;
+    RS.gfx.dispose(scene); yard = []; life = G.life = null; world = crowd = sky = scene = null; G.sim = null; G.cams = null; RS.models.coachMaterials.length = 0;
   }
 
   G.startMission = function (m) {
@@ -4339,7 +4463,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     beam.userData.ownMaterial = true; beam.position.set(0, 2.35, L.headZ + 0.2); beam.rotation.x = 0.02; L.group.add(beam);
     spark = new T.PointLight(0x9fd0ff, 0, 40, 1.4); scene.add(spark);
     G.cams = RS.createCameras(camera);
-    buildYard();
+    buildYard(); life = G.life = RS.createLife(scene, G, G.settings.quality);
     RS.graphics.live(G, renderer, scene, world, sky);
     ui.resetHud(); ui.clearToasts();
     A.start(sim);
@@ -4560,6 +4684,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     crowd.update(moving, origin, doors(moving));
     traffic(moving);
     yardTrains(moving);
+    if (life) life.update(moving, origin, sim, camera.position, camChainage(), sky.night, G.cams.mode === 'coach', camera.getWorldDirection(new T.Vector3()));
     if (cabView) cab.update(sim, dt, dark);
     const cs = camChainage(), camTunnel = !!sim.track.inTunnel(cs);
     RS.inTunnelNow = camTunnel;
