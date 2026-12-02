@@ -1682,28 +1682,26 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   }
 
   cabs.buildCab = function (o, loco) {
-    const g = new T.Group(), b = new gfx.Builder(), m = gfx.mats, zf = o.cabZ, zr = zf - 2.5;
+    const g = new T.Group(), b = new gfx.Builder(), m = gfx.mats, zf = o.cabZ, zr = zf - 2.5, S2 = gfx.surfaces('cab', 1.95);
     const wall = 0x9aa58f, trim = 0x2c312f, desk = 0x44504a, mid = (zf + zr) / 2;
     b.box(0, 1.96, mid, 3.0, 0.08, 2.6, 0x34332f, m.matte);
     b.box(0, 4.04, mid - 0.15, 3.0, 0.08, 2.35, 0xb9bcae, m.matte);
     for (const x of [-1.49, 1.49]) {
-      b.box(x, 2.42, mid, 0.07, 0.86, 2.5, wall); b.box(x, 3.9, mid, 0.07, 0.24, 2.5, wall);
+      b.box(x, 2.42, mid, 0.07, 0.86, 2.5, wall, S2.panel); b.box(x, 3.9, mid, 0.07, 0.24, 2.5, wall, S2.panel);
       for (const z of [zf - 0.06, zf - 0.95, zf - 1.75, zr + 0.06]) b.box(x, 3.3, z, 0.1, 1.0, 0.11, trim, m.dark);
       b.box(x * 0.985, 2.88, mid, 0.08, 0.06, 2.5, trim, m.dark);
     }
     b.box(0, 2.9, zr, 3.0, 2.2, 0.07, 0x879280); b.box(-0.55, 2.85, zr + 0.05, 0.78, 1.9, 0.03, 0x66705f); b.box(0.75, 2.9, zr + 0.06, 0.7, 0.9, 0.04, 0x4b524c, m.dark);
     for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) b.box(0.52 + i * 0.12, 2.65 + j * 0.2, zr + 0.09, 0.06, 0.09, 0.02, 0x151515, m.dark);
     // front wall, header and windscreen pillars
-    b.box(0, 2.33, zf + 0.02, 3.0, 0.72, 0.07, wall); b.box(0, 3.94, zf, 3.0, 0.24, 0.09, trim, m.dark);
+    b.box(0, 2.33, zf + 0.02, 3.0, 0.72, 0.07, wall, S2.panel); b.box(0, 3.94, zf, 3.0, 0.24, 0.09, trim, m.dark);
     for (const x of [-1.45, -0.02, 1.45]) b.box(x, 3.28, zf, 0.09, 1.12, 0.09, trim, m.dark);
     b.box(0, 2.73, zf - 0.03, 2.95, 0.06, 0.1, trim, m.dark);
     // desk and consoles
-    b.box(0, 2.45, zf - 0.34, 2.9, 0.3, 0.62, desk, m.paint); b.box(0, 2.615, zf - 0.5, 2.9, 0.05, 0.36, 0x222826, m.dark);
-    b.box(0.68, 2.76, zf - 0.27, 1.16, 0.3, 0.12, 0x1c201f, m.dark, 0.4);
+    b.rbox(0, 2.45, zf - 0.34, 2.9, 0.3, 0.62, desk, S2.panel, 0.05); b.rbox(0, 2.615, zf - 0.5, 2.9, 0.05, 0.36, 0x222826, S2.vinyl, 0.02);
+    b.rbox(0.68, 2.76, zf - 0.27, 1.16, 0.3, 0.12, 0x1c201f, S2.vinyl, 0.035, 0.4);
     for (let i = 0; i < 9; i++) b.cyl(-1.2 + i * 0.1, 2.655, zf - 0.5, 0.025, 0.03, [0xc23b2a, 0x2a8c4a, 0xd6b02c, 0x222222][i % 4], m.paint);
-    b.box(-0.55, 2.76, zf - 0.28, 0.5, 0.26, 0.1, 0x0d2a1a, m.dark, 0.4);
-    // seats
-    for (const x of [0.72, -0.72]) { b.cyl(x, 2.2, zf - 1.45, 0.07, 0.45, 0x333333, m.metal); b.box(x, 2.46, zf - 1.48, 0.46, 0.1, 0.44, 0x24344a); b.box(x, 2.78, zf - 1.7, 0.44, 0.62, 0.1, 0x24344a, m.matte, -0.1); }
+    cabs.fitCab(g, b, zf, zr, loco);
     // assistant loco pilot
     b.box(-0.72, 2.8, zf - 1.52, 0.36, 0.55, 0.22, 0xe7e2d4); b.cyl(-0.72, 3.2, zf - 1.5, 0.12, 0.22, 0x9c6b4a, m.matte); b.cyl(-0.72, 3.32, zf - 1.5, 0.125, 0.07, 0x15120f, m.matte);
     for (const x of [-0.82, -0.62]) { b.box(x, 2.55, zf - 1.28, 0.14, 0.14, 0.45, 0x2b2f3a); b.box(x, 2.28, zf - 1.07, 0.13, 0.5, 0.14, 0x2b2f3a); b.box(x + (x < -0.72 ? -0.14 : 0.14), 2.78, zf - 1.34, 0.08, 0.09, 0.42, 0xe7e2d4, m.matte, 0.35); }
@@ -1751,54 +1749,275 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     };
   };
 
-  cabs.buildInterior = function (v) {
-    const g = new T.Group(), b = new gfx.Builder(), m = gfx.mats, L = v.len - 1.6, h = L / 2, cls = v.spec.cls, R = RS.rng(v.index * 17 + 3);
-    const guard = v.spec.style === 'bvg' || cls === 'FREIGHT' || cls === 'PARCEL' || cls === 'EOG' || cls === 'SLR';
-    const wall = v.spec.style === 'icf' ? 0xb9cdb4 : v.spec.style === 'vb' ? 0xe9ecee : 0xd9d2c0;
-    b.box(0, 1.27, 0, 3.05, 0.1, L, 0x4d5258); b.box(0, 3.72, 0, 3.05, 0.08, L, 0xe8e6dd);
-    const pitch = 1.9, n = Math.floor((L - 1.2) / pitch);
-    for (const x of [-1.53, 1.53]) {
-      b.box(x, 1.74, 0, 0.07, 0.86, L, wall); b.box(x, 3.36, 0, 0.07, 0.68, L, wall);
-      for (let i = 0; i <= n; i++) b.box(x, 2.6, -n * pitch / 2 + i * pitch, 0.08, 0.86, 0.34, wall);
-      for (const d of [-1, 1]) b.box(x, 2.6, d * (n * pitch / 2 + (h - n * pitch / 2) / 2), 0.08, 0.86, h - n * pitch / 2, wall);
-      b.box(x * 0.975, 2.17, 0, 0.1, 0.04, n * pitch, 0x8c8f92, m.metal);
-      if (cls === 'SL' || cls === 'GS') for (let y = 2.33; y < 3.0; y += 0.2) b.box(x * 0.99, y, 0, 0.025, 0.025, n * pitch, 0x6b7075, m.metal);
+})();
+</script>
+<script>
+/* Detailed interiors: rounded furniture, surface textures, coaches and driver cabin fittings */
+(function () {
+  const RS = window.RS, T = THREE, gfx = RS.gfx, cabs = RS.cabs;
+
+  // ---------- rounded box (soft edges on seats, berths, desks)
+  const rcache = new Map();
+  function roundedGeo(w, h, d, r) {
+    const key = [w, h, d, r].map(v => v.toFixed(3)).join();
+    let geo = rcache.get(key); if (geo) return geo;
+    geo = new T.BoxGeometry(1, 1, 1, 3, 3, 3).toNonIndexed();
+    const p = geo.attributes.position, n = geo.attributes.normal, half = [w / 2, h / 2, d / 2];
+    r = Math.min(r, ...half) * 0.999;
+    const v = [0, 0, 0], inner = [0, 0, 0];
+    for (let i = 0; i < p.count; i++) {
+      const u = [p.getX(i), p.getY(i), p.getZ(i)];
+      for (let a = 0; a < 3; a++) { const s = Math.sign(u[a]); v[a] = Math.abs(u[a]) > 0.4 ? s * half[a] : s * (half[a] - r); inner[a] = RS.clamp(v[a], -(half[a] - r), half[a] - r); }
+      const dx = v[0] - inner[0], dy = v[1] - inner[1], dz = v[2] - inner[2], l = Math.hypot(dx, dy, dz) || 1;
+      p.setXYZ(i, inner[0] + dx / l * r, inner[1] + dy / l * r, inner[2] + dz / l * r); n.setXYZ(i, dx / l, dy / l, dz / l);
     }
-    for (const d of [-1, 1]) { b.box(0, 2.5, d * h, 3.05, 2.4, 0.08, wall); b.box(0, 2.35, d * (h - 0.06), 0.85, 2.05, 0.05, 0x6d7378, m.metal); }
-    for (let z = -h + 1; z < h - 0.8; z += 1.6) b.box(0.2, 3.67, z, 0.22, 0.03, 1.1, 0xfff4da, m.glow);
-    const person = (x, y, z, face) => {
-      const shirt = [0xc0392b, 0x2c6fbb, 0xe3b23c, 0x2e8b57, 0x8e44ad, 0xe8e4da, 0xd35d9a, 0x34495e][Math.floor(R() * 8)];
-      b.box(x, y + 0.34, z, 0.34, 0.52, 0.22, shirt); b.cyl(x, y + 0.75, z, 0.115, 0.22, [0x8d5a3b, 0xa87050, 0x6f4329][Math.floor(R() * 3)]); b.cyl(x, y + 0.87, z, 0.122, 0.07, 0x14100d);
-      b.box(x, y + 0.08, z + face * 0.24, 0.32, 0.14, 0.42, 0x28303d); b.box(x, y - 0.22, z + face * 0.43, 0.3, 0.46, 0.13, 0x28303d);
+    rcache.set(key, geo); return geo;
+  }
+  const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(1, 1, 1), UP = new T.Vector3(0, 1, 0);
+  gfx.Builder.prototype.rbox = function (x, y, z, w, h, d, color, mat, r, rx, ry, rz) {
+    M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx || 0, ry || 0, rz || 0)), S.set(1, 1, 1)); return this.add(roundedGeo(w, h, d, r == null ? 0.04 : r), M.clone(), color, mat);
+  };
+  const unitBall = new T.SphereGeometry(1, 10, 8).toNonIndexed(), capCache = new Map();
+  gfx.Builder.prototype.ball = function (x, y, z, rx, ry, rz, color, mat) { M.compose(P.set(x, y, z), Q.identity(), S.set(rx, ry, rz)); return this.add(unitBall, M.clone(), color, mat); };
+  gfx.Builder.prototype.limb = function (a, c, r, color, mat) {
+    const from = new T.Vector3(...a), d = new T.Vector3(...c).sub(from), len = d.length(), key = r.toFixed(3) + '_' + len.toFixed(2);
+    let geo = capCache.get(key); if (!geo) capCache.set(key, (geo = new T.CapsuleGeometry(r, len, 3, 8).toNonIndexed()));
+    M.compose(from.addScaledVector(d, 0.5), Q.setFromUnitVectors(UP, d.normalize()), S.set(1, 1, 1)); return this.add(geo, M.clone(), color, mat);
+  };
+  const ringCache = new Map();
+  gfx.Builder.prototype.ring = function (x, y, z, R, r, color, mat, rx) {
+    const key = R + '_' + r; let geo = ringCache.get(key); if (!geo) ringCache.set(key, (geo = new T.TorusGeometry(R, r, 5, 20).toNonIndexed()));
+    M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx || 0, 0, 0)), S.set(1, 1, 1)); return this.add(geo, M.clone(), color, mat);
+  };
+
+  // ---------- materials with surface grain and soft contact shading near the floor
+  function surface(name, rough, metal, freq, amp, floor) {
+    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
+    mat.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vObj;
+        float grain(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float far = clamp(1.6 - length(fwidth(vObj)) * ${freq.toFixed(1)}, 0.0, 1.0);
+        diffuseColor.rgb *= 1.0 + (grain(vObj * ${freq.toFixed(1)}) - 0.5) * ${amp.toFixed(3)} * far;
+        diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(${floor.toFixed(2)}, ${(floor + 1.25).toFixed(2)}, vObj.y));`);
     };
+    mat.customProgramCacheKey = () => 'surface-' + name;
+    mat.name = name; return mat;
+  }
+  let sets = {};
+  /** materials for one kind of room; they are shared and rebuilt after the scene is thrown away */
+  gfx.surfaces = function (key, floor) {
+    return sets[key] || (sets[key] = {
+      fabric: surface(key + 'fabric', 0.96, 0, 130, 0.34, floor), vinyl: surface(key + 'vinyl', 0.62, 0.02, 70, 0.14, floor),
+      panel: surface(key + 'panel', 0.48, 0.05, 45, 0.07, floor), steel: surface(key + 'steel', 0.28, 0.82, 200, 0.12, floor), leather: surface(key + 'leather', 0.55, 0.05, 95, 0.2, floor)
+    });
+  };
+
+  function plane(g, tex, w, h, x, y, z, rx, rough, metal) {
+    const mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal || 0 }));
+    mesh.userData.ownMaterial = true; mesh.position.set(x, y, z); mesh.rotation.x = rx; g.add(mesh); return mesh;
+  }
+  const speckle = (c, W, H, n, cols, seed) => { const r = RS.rng(seed); for (let i = 0; i < n; i++) { c.fillStyle = cols[Math.floor(r() * cols.length)]; const s = 0.6 + r() * 2.4; c.fillRect(r() * W, r() * H, s, s); } };
+
+  // ---------- passenger coaches
+  cabs.buildInterior = function (v) {
+    const g = new T.Group(), b = new gfx.Builder(), m = gfx.mats, L = v.len - 1.6, h = L / 2, cls = v.spec.cls, style = v.spec.style, R = RS.rng(v.index * 17 + 3);
+    const S1 = gfx.surfaces('coach', 1.3), pick = a => a[Math.floor(R() * a.length)];
+    const guard = style === 'bvg' || cls === 'FREIGHT' || cls === 'PARCEL' || cls === 'EOG' || cls === 'SLR';
+    const chair = ['CC', 'EC', 'DTC'].includes(cls), ac = ['1A', '2A', '3A', '3E', 'CC', 'EC', 'DTC'].includes(cls), open = cls === 'SL' || cls === 'GS';
+    const wall = style === 'icf' ? 0xc3d5bd : style === 'vb' ? 0xeef1f3 : 0xe2dac6, trim = style === 'vb' ? 0x1d4f80 : 0x8a8f94;
+
+    // floor: speckled vinyl with a darker aisle runner
+    const floorTex = gfx.canvasTex(256, 256, (c, W, H) => { c.fillStyle = open ? '#77786f' : '#6c727b'; c.fillRect(0, 0, W, H); speckle(c, W, H, 2600, ['#9da3a9', '#4b4f55', '#b9b4a6', '#5d646e'], 5); }, { repeat: true });
+    floorTex.repeat.set(3, Math.round(L));
+    plane(g, floorTex, 3.05, L, 0, 1.322, 0, -Math.PI / 2, 0.55);
+    const runner = gfx.canvasTex(128, 256, (c, W, H) => { c.fillStyle = chair ? '#243a56' : '#4a5058'; c.fillRect(0, 0, W, H); speckle(c, W, H, 900, ['#33506f', '#1b2736', '#6d7a88'], 8); c.fillStyle = '#d9a92c'; c.fillRect(2, 0, 5, H); c.fillRect(W - 7, 0, 5, H); }, { repeat: true });
+    runner.repeat.set(1, Math.round(L / 1.4));
+    const ax = chair ? (cls === 'EC' ? 0 : 0.22) : 0.38;
+    plane(g, runner, 0.56, L - 0.2, ax, 1.326, 0, -Math.PI / 2, 0.8);
+    b.box(0, 1.24, 0, 3.05, 0.1, L, 0x33363a);
+    // ceiling panels with seams, air grilles and curved light coves
+    const ceilTex = gfx.canvasTex(256, 256, (c, W, H) => {
+      c.fillStyle = '#eeece4'; c.fillRect(0, 0, W, H); speckle(c, W, H, 500, ['#e2dfd5', '#f7f5ee'], 3);
+      c.fillStyle = '#b9b6ac'; c.fillRect(0, 0, W, 3); c.fillRect(62, 0, 2, H); c.fillRect(W - 64, 0, 2, H);
+      if (ac) { c.fillStyle = '#cfccc2'; c.fillRect(14, 60, 36, 136); c.fillStyle = '#55585a'; for (let y = 66; y < 190; y += 9) c.fillRect(18, y, 28, 3); }
+    }, { repeat: true });
+    ceilTex.repeat.set(1, Math.round(L / 1.6));
+    plane(g, ceilTex, 3.05, L, 0, 3.69, 0, Math.PI / 2, 0.7);
+    b.box(0, 3.74, 0, 3.05, 0.08, L, 0xd8d6ce, S1.panel);
+    for (const s of [-1, 1]) {
+      b.rbox(s * 1.37, 3.585, 0, 0.42, 0.07, L - 0.1, wall, S1.panel, 0.03, 0, 0, -s * 0.52);
+      b.box(s * 1.15, 3.665, 0, 0.07, 0.016, L - 0.4, 0xfff1cf, m.glow);
+    }
+    for (let z = -h + 1; z < h - 0.8; z += 1.6) { b.rbox(0.2, 3.665, z, 0.3, 0.05, 1.18, 0xbfc3c6, S1.steel, 0.02); b.box(0.2, 3.635, z, 0.22, 0.015, 1.1, 0xfff6e2, m.glow); }
+
+    // side walls and windows
+    const pitch = 1.9, n = Math.floor((L - 1.2) / pitch), glassParts = [];
+    for (const x of [-1.53, 1.53]) {
+      const s = Math.sign(x), xi = x - s * 0.05;
+      b.box(x, 1.74, 0, 0.07, 0.86, L, wall, S1.panel); b.box(x, 3.36, 0, 0.07, 0.68, L, wall, S1.panel);
+      b.box(xi, 1.45, 0, 0.03, 0.2, L, 0x55595e, S1.vinyl); b.box(xi, 2.1, 0, 0.025, 0.035, L, trim, S1.steel);
+      for (let i = 0; i <= n; i++) b.box(x, 2.6, -n * pitch / 2 + i * pitch, 0.08, 0.86, 0.34, wall, S1.panel);
+      for (const d of [-1, 1]) b.box(x, 2.6, d * (n * pitch / 2 + (h - n * pitch / 2) / 2), 0.08, 0.86, h - n * pitch / 2, wall, S1.panel);
+      b.rbox(xi, 2.185, 0, 0.13, 0.05, n * pitch, 0xb7bbbe, S1.steel, 0.02);
+      for (let i = 0; i < n; i++) {
+        const z = -n * pitch / 2 + i * pitch + pitch / 2, w = pitch - 0.34;
+        for (const yy of [2.2, 3.0]) b.rbox(xi, yy, z, 0.05, 0.06, w + 0.08, 0x3a3e42, S1.vinyl, 0.022);
+        for (const dz of [-w / 2, w / 2]) b.rbox(xi, 2.6, z + dz, 0.05, 0.86, 0.06, 0x3a3e42, S1.vinyl, 0.022);
+        if (open) { for (let y = 2.34; y < 2.9; y += 0.16) b.cyl(x * 0.99, y, z, 0.011, w, 0x868c92, m.metal, 'z'); b.rbox(xi, 2.93, z, 0.04, 0.12, w, 0x9aa0a6, S1.steel, 0.015); }
+        else glassParts.push([x - s * 0.01, z, w]);
+        if (ac) {
+          const cloth = cls === 'EC' || cls === '1A' ? 0x7d2b35 : cls === 'CC' || cls === 'DTC' ? 0x8b97a6 : 0x356074;
+          b.cyl(xi - s * 0.05, 3.07, z, 0.012, w + 0.2, 0xc9ced2, m.metal, 'z');
+          for (const side of [-1, 1]) for (let k = 0; k < 4; k++) b.limb([xi - s * (0.05 + (k % 2) * 0.025), 3.02, z + side * (w / 2 - k * 0.05)], [xi - s * (0.045 + (k % 2) * 0.02), 2.3, z + side * (w / 2 - k * 0.035 + 0.03)], 0.028, k % 2 ? cloth : new T.Color(cloth).multiplyScalar(0.8).getHex(), S1.fabric);
+        }
+      }
+    }
+    // end walls with doors, windows and fittings
+    for (const d of [-1, 1]) {
+      b.box(0, 2.5, d * h, 3.05, 2.4, 0.08, wall, S1.panel);
+      b.rbox(0, 2.36, d * (h - 0.06), 0.93, 2.1, 0.05, 0x474c51, S1.vinyl, 0.02); b.rbox(0, 2.34, d * (h - 0.09), 0.82, 2.0, 0.04, 0xaab0b5, S1.steel, 0.015);
+      b.rbox(0, 2.82, d * (h - 0.115), 0.46, 0.62, 0.02, 0x1d2b36, m.glass, 0.008); b.cyl(0.3, 2.28, d * (h - 0.14), 0.014, 0.3, 0xe6e9ec, m.metal);
+      b.cyl(-0.85, 1.75, d * (h - 0.16), 0.085, 0.44, 0xc2261c, m.paint); b.cyl(-0.85, 2.02, d * (h - 0.16), 0.03, 0.1, 0x222222, m.dark);
+      b.rbox(0.85, 2.7, d * (h - 0.07), 0.34, 0.42, 0.05, 0xf1efe6, S1.panel, 0.02); b.box(0.85, 2.7, d * (h - 0.1), 0.05, 0.24, 0.012, 0xc2261c, m.paint); b.box(0.85, 2.7, d * (h - 0.1), 0.17, 0.06, 0.012, 0xc2261c, m.paint);
+      b.box(0, 3.56, d * (h - 0.07), 0.3, 0.1, 0.03, 0x15803d, m.glow);
+    }
+
+    const person = (x, y, z, face) => {
+      const shirt = pick([0xc0392b, 0x2c6fbb, 0xe3b23c, 0x2e8b57, 0x8e44ad, 0xe8e4da, 0xd35d9a, 0x34495e]), skin = pick([0x9a6440, 0xb37b55, 0x7c4f33]), woman = R() < 0.4, legs = woman ? shirt : 0x28303d;
+      b.ball(x, y + 0.15, z, 0.16, 0.12, 0.13, legs, S1.fabric); b.limb([x, y + 0.2, z], [x, y + 0.45, z - face * 0.02], 0.125, shirt, S1.fabric); b.ball(x, y + 0.47, z - face * 0.02, 0.19, 0.11, 0.12, shirt, S1.fabric);
+      b.limb([x, y + 0.55, z], [x, y + 0.64, z], 0.04, skin); b.ball(x, y + 0.74, z, 0.095, 0.115, 0.1, skin); b.ball(x, y + 0.79, z - face * 0.025, 0.108, 0.095, 0.11, 0x14100d);
+      if (woman) b.ball(x, y + 0.71, z - face * 0.1, 0.07, 0.08, 0.06, 0x14100d);
+      for (const e of [-0.033, 0.033]) b.ball(x + e, y + 0.755, z + face * 0.095, 0.011, 0.008, 0.007, 0x17100c);
+      for (const s of [-1, 1]) {
+        b.limb([x + s * 0.18, y + 0.45, z], [x + s * 0.2, y + 0.24, z + face * 0.04], 0.048, shirt, S1.fabric); b.limb([x + s * 0.2, y + 0.24, z + face * 0.05], [x + s * 0.08, y + 0.19, z + face * 0.24], 0.032, skin);
+        b.limb([x + s * 0.08, y + 0.13, z + face * 0.03], [x + s * 0.09, y + 0.12, z + face * 0.38], 0.065, legs, S1.fabric); b.limb([x + s * 0.09, y + 0.1, z + face * 0.4], [x + s * 0.09, y - 0.35, z + face * 0.42], 0.052, legs, S1.fabric);
+        b.rbox(x + s * 0.09, y - 0.41, z + face * 0.47, 0.1, 0.07, 0.2, 0x1b1512, S1.leather, 0.03);
+      }
+    };
+    const bag = (x, y, z) => { const c = pick([0x7a2d2d, 0x223a5e, 0x2f4a33, 0x1d1d22, 0x8a6a40, 0x5b3a66]), w = 0.3 + R() * 0.16, ht = 0.2 + R() * 0.14, dd = 0.4 + R() * 0.3; b.rbox(x, y + ht / 2, z, w, ht, dd, c, S1.leather, 0.07); b.ring(x, y + ht, z, 0.07, 0.012, 0x151515, m.dark); };
+
     let eye = new T.Vector3(0.12, 2.78, -h + 0.7);
-    if (['CC', 'EC', 'DTC'].includes(cls)) {
-      const seatC = cls === 'EC' ? 0x7a2230 : v.spec.style === 'vb' ? 0x1d4f80 : 0x31577c, xs = cls === 'EC' ? [1.15, 0.62, -0.68, -1.2] : [1.22, 0.72, -0.28, -0.77, -1.26], p = cls === 'EC' ? 1.25 : 1.0;
-      for (let z = -h + 1.5; z < h - 1.2; z += p) for (const x of xs) { b.box(x, 1.72, z, 0.45, 0.14, 0.46, seatC); b.box(x, 2.18, z - 0.24, 0.45, 0.82, 0.1, seatC, m.matte, -0.1); b.box(x, 2.55, z - 0.27, 0.3, 0.14, 0.12, 0xe6e6e0); b.box(x, 1.45, z, 0.08, 0.4, 0.08, 0x55585c, m.metal); if (R() < 0.55) person(x, 1.78, z - 0.05, 1); }
+    if (chair) {
+      const seatC = cls === 'EC' ? 0x8a2636 : style === 'vb' ? 0x1b5b96 : 0x2f5f8c, dark = new T.Color(seatC).multiplyScalar(0.7).getHex(), xs = cls === 'EC' ? [1.15, 0.62, -0.68, -1.2] : [1.22, 0.72, -0.28, -0.77, -1.26], p = cls === 'EC' ? 1.25 : 1.0, w = cls === 'EC' ? 0.5 : 0.45;
+      for (let z = -h + 1.5; z < h - 1.2; z += p) for (const x of xs) {
+        b.rbox(x, 1.73, z, w, 0.15, 0.46, seatC, S1.fabric, 0.065);
+        b.rbox(x, 2.15, z - 0.24, w, 0.76, 0.13, seatC, S1.fabric, 0.06, -0.1); b.rbox(x, 2.12, z - 0.17, w * 0.6, 0.55, 0.05, dark, S1.fabric, 0.025, -0.1);
+        b.rbox(x, 2.52, z - 0.255, w * 0.72, 0.2, 0.13, 0xf0efe8, S1.fabric, 0.06, -0.1);
+        b.rbox(x, 2.13, z - 0.325, w * 0.84, 0.6, 0.03, 0xaeb4ba, S1.panel, 0.012, -0.1); b.rbox(x, 2.07, z - 0.35, w * 0.7, 0.26, 0.025, 0x777e86, S1.vinyl, 0.01, -0.1);
+        for (const s of [-1, 1]) b.rbox(x + s * w / 2, 1.93, z - 0.02, 0.05, 0.06, 0.38, 0x2b2f34, S1.leather, 0.025);
+        b.cyl(x, 1.49, z, 0.045, 0.34, 0x84898f, m.metal); b.rbox(x, 1.35, z, 0.34, 0.04, 0.1, 0x55595e, S1.steel, 0.015);
+        if (R() < 0.55) person(x, 1.74, z - 0.03, 1);
+      }
       eye.x = cls === 'EC' ? 0.0 : 0.22; eye.y = 3.08;
     } else if (guard) {
-      for (let i = 0; i < 40; i++) { const s = 0.35 + R() * 0.5; b.box((R() < 0.5 ? -1 : 1) * (0.65 + R() * 0.55), 1.32 + s / 2, -h + 1.5 + R() * (L - 3), s, s, s, [0x8a6a40, 0x6e5434, 0x9c8a66, 0x445a77][Math.floor(R() * 4)]); }
+      for (let i = 0; i < 46; i++) { const s = 0.35 + R() * 0.5, x = (R() < 0.5 ? -1 : 1) * (0.65 + R() * 0.55), z = -h + 1.5 + R() * (L - 3); b.rbox(x, 1.32 + s / 2, z, s, s, s, pick([0x8a6a40, 0x6e5434, 0x9c8a66, 0x445a77]), S1.fabric, 0.035); b.box(x, 1.32 + s + 0.002, z, s * 0.14, 0.006, s * 0.92, 0xc9ae78, S1.vinyl); }
       eye = new T.Vector3(0.1, 2.7, -h + 0.9);
     } else {
-      const bunk = cls === '1A' ? 0x6e2c3c : cls === '2A' ? 0x2f5f78 : 0x2d4c8c, gs = cls === 'GS', pc = cls === 'PANTRY';
+      const bunk = cls === '1A' ? 0x7a2f42 : cls === '2A' ? 0x2c6a80 : cls === 'SL' || cls === 'GS' ? 0x2f56a0 : 0x35518f, gs = cls === 'GS', pc = cls === 'PANTRY';
+      const heights = gs ? [1.74, 2.98] : cls === '2A' || cls === '1A' ? [1.74, 2.85] : [1.74, 2.36, 3.0];
+      const berth = (x, y, z, w, d, sheet) => {
+        b.rbox(x, y, z, w, 0.13, d, bunk, S1.leather, 0.055); b.rbox(x, y - 0.075, z, w * 0.98, 0.03, d * 0.98, 0x8f959b, S1.steel, 0.012);
+        if (sheet && ac) { const end = x < 0 ? -1 : 1, long = d > w; const px = long ? x : x + end * (w / 2 - 0.17), pz = long ? z - d / 2 + 0.2 : z;
+          b.rbox(px, y + 0.11, pz, long ? w * 0.7 : 0.24, 0.09, long ? 0.26 : d * 0.72, 0xf4f3ee, S1.fabric, 0.044);
+          if (R() < 0.7) { b.rbox(long ? x : x - end * (w / 2 - 0.25), y + 0.1, long ? z + d / 2 - 0.28 : z, long ? w * 0.75 : 0.3, 0.07, long ? 0.34 : d * 0.75, pick([0x7b3f2a, 0x4d4a58, 0x8a2f3a]), S1.fabric, 0.03); } }
+      };
       for (let i = 0; i <= n; i++) {
         const z = -n * pitch / 2 + i * pitch;
-        if (pc) { if (i < n) { b.box(-0.95, 1.8, z + 0.9, 1.0, 1.0, 1.4, 0xb9bec2, m.metal); b.cyl(-0.95, 2.45, z + 0.7, 0.2, 0.3, 0xd0d3d6, m.metal); if (i % 2 === 0) person(-0.1, 1.9, z + 0.9, 1); } continue; }
-        b.box(-0.93, 2.5, z, 1.16, 2.4, 0.07, 0xcfc4a8);
-        const heights = gs ? [1.74, 2.98] : cls === '2A' || cls === '1A' ? [1.74, 2.85] : [1.74, 2.36, 3.0];
-        if (i < n) for (const [zz, face] of [[z + 0.34, 1], [z + pitch - 0.34, -1]]) {
-          heights.forEach((y, k) => { b.box(-0.93, y, zz, 1.12, 0.13, 0.56, bunk); if (k === 0) { for (const x of [-1.25, -0.65]) if (R() < (gs ? 0.95 : 0.45)) person(x, y + 0.07, zz - face * 0.05, face); } });
+        if (pc) {
+          if (i < n) { b.rbox(-0.95, 1.8, z + 0.9, 1.0, 0.98, 1.4, 0xc4c9cd, S1.steel, 0.05); b.rbox(-0.95, 2.32, z + 0.9, 1.06, 0.06, 1.46, 0xe1e4e6, S1.steel, 0.025); b.cyl(-0.95, 2.5, z + 0.7, 0.2, 0.3, 0xd0d3d6, m.metal); b.ring(-0.95, 2.65, z + 0.7, 0.2, 0.015, 0x9aa0a6, m.metal, Math.PI / 2);
+            for (let k = 0; k < 3; k++) b.cyl(-1.2 + k * 0.2, 2.45, z + 1.35, 0.07, 0.2, pick([0xd8b13a, 0xb8442c, 0x3d7d4a]), m.paint); if (i % 2 === 0) person(-0.1, 1.9, z + 0.9, 1); }
+          continue;
         }
-        if (i < n && !gs) { b.box(1.2, 1.74, z + 0.95, 0.6, 0.13, 1.8, bunk); b.box(1.2, 2.98, z + 0.95, 0.6, 0.13, 1.8, bunk); }
-        if (i < n && gs) for (const zz of [z + 0.5, z + 1.4]) { b.box(1.15, 1.72, zz, 0.62, 0.12, 0.45, bunk); if (R() < 0.8) person(1.15, 1.8, zz, zz < z + 1 ? 1 : -1); }
+        b.rbox(-0.93, 2.5, z, 1.16, 2.38, 0.07, 0xd9cfb2, S1.panel, 0.03); b.cyl(-0.34, 2.5, z, 0.022, 2.36, 0xc9ced2, m.metal);
+        if (i < n) {
+          for (const [zz, face] of [[z + 0.34, 1], [z + pitch - 0.34, -1]]) {
+            heights.forEach((y, k) => { berth(-0.93, y, zz, 1.12, 0.56, k > 0 || R() < 0.5); if (k === 0) for (const x of [-1.25, -0.65]) if (R() < (gs ? 0.95 : 0.45)) person(x, y + 0.02, zz - face * 0.05, face); });
+            b.rbox(-0.93, 2.06, zz - face * 0.25, 1.1, 0.4, 0.08, bunk, S1.leather, 0.035);
+            for (const y of heights.slice(1)) b.limb([-0.4, y, zz + face * 0.24], [-0.4, y + 0.42, zz + face * 0.24], 0.01, 0x9aa0a6, m.metal);
+            b.rbox(-1.46, 2.62, zz, 0.03, 0.1, 0.14, 0x2c3034, S1.vinyl, 0.012); b.box(-1.44, 2.72, zz, 0.025, 0.045, 0.07, 0xfff0c0, m.glow);
+            if (R() < 0.6) bag(-0.95 + (R() - 0.5) * 0.4, 1.33, zz);
+          }
+          // ladder to the upper berths
+          for (const dx of [-0.46, -0.28]) b.cyl(dx, 2.2, z + 0.1, 0.013, 1.5, 0xd5d9dc, m.metal);
+          for (let y = 1.6; y < 2.95; y += 0.27) b.cyl(-0.37, y, z + 0.1, 0.012, 0.19, 0xd5d9dc, m.metal, 'x');
+          if (!gs) { berth(1.2, 1.74, z + 0.95, 0.6, 1.8, false); berth(1.2, 2.98, z + 0.95, 0.6, 1.76, true); if (R() < 0.4) person(1.2, 1.76, z + 0.5, 1); }
+          else for (const zz of [z + 0.5, z + 1.4]) { b.rbox(1.15, 1.72, zz, 0.62, 0.12, 0.45, bunk, S1.leather, 0.05); b.rbox(1.43, 2.05, zz, 0.08, 0.5, 0.45, bunk, S1.leather, 0.035); if (R() < 0.8) person(1.15, 1.74, zz, zz < z + 1 ? 1 : -1); }
+          const nums = i * heights.length * 2 + 1;
+          const tag = gfx.boardMesh([`${nums}–${nums + heights.length * 2 - 1}`], '#f4f1e4', '#14335c', 0.3, 0.11, 192, 72); tag.position.set(-0.52, 3.38, z - 0.045); tag.rotation.y = Math.PI; g.add(tag);
+        }
       }
-      for (let i = 0; i < 8; i++) b.cyl(0.38, 2.7, -h + 1.5 + i * (L - 3) / 7, 0.025, 2.0, 0xc9ced2, m.metal);
+      for (let i = 0; i < 8; i++) b.cyl(0.38 + 0.34, 2.5, -h + 1.5 + i * (L - 3) / 7, 0.022, 2.36, 0xd5d9dc, m.metal);
       eye.x = 0.2;
     }
+    // luggage racks above the seats, and ceiling fans in coaches without air conditioning
+    if (chair) for (const x of [-1.3, 1.3]) {
+      const s = Math.sign(x);
+      for (const dx of [-0.17, -0.02, 0.13]) b.cyl(x + s * dx, 3.12, 0, 0.014, L - 1.2, 0xd5d9dc, m.metal, 'z');
+      for (let z = -h + 0.8; z < h - 0.6; z += 1.9) { b.rbox(x + s * 0.02, 3.09, z, 0.4, 0.035, 0.05, 0x8f959b, S1.steel, 0.012); if (R() < 0.75) bag(x, 3.13, z + 0.5 + R() * 0.8); }
+    }
+    if (open || cls === 'PANTRY') for (let z = -h + 1.6; z < h - 1.2; z += 1.9) for (const x of [-0.8, 1.05]) {
+      b.cyl(x, 3.63, z, 0.02, 0.1, 0x777b80, m.metal); b.cyl(x, 3.54, z, 0.055, 0.08, 0x4d545c, m.dark);
+      for (const r of [0.08, 0.15, 0.215]) b.ring(x, 3.5, z, r, 0.006, 0x3c4248, m.dark, Math.PI / 2);
+      for (let a = 0; a < 3; a++) b.rbox(x + Math.cos(a * 2.09) * 0.1, 3.545, z + Math.sin(a * 2.09) * 0.1, 0.17, 0.008, 0.065, 0xaeb6bd, S1.steel, 0.003, 0, -a * 2.09);
+    }
     b.build(g, false);
-    const plate = gfx.boardMesh([`${v.label || ''}  ·  ${v.spec.name}`], '#123c63', '#ffffff', 1.5, 0.22, 512, 80); plate.position.set(0, 3.45, h - 0.12); plate.rotation.y = Math.PI; g.add(plate);
+    if (glassParts.length) {
+      const sheen = gfx.canvasTex(128, 64, (c, W, H) => { const q = c.createLinearGradient(0, 0, W, H); q.addColorStop(0, 'rgba(190,220,240,0.20)'); q.addColorStop(0.35, 'rgba(190,220,240,0.03)'); q.addColorStop(0.55, 'rgba(255,255,255,0.14)'); q.addColorStop(0.7, 'rgba(190,220,240,0.03)'); q.addColorStop(1, 'rgba(120,160,190,0.12)'); c.fillStyle = q; c.fillRect(0, 0, W, H); });
+      const mat = new T.MeshBasicMaterial({ map: sheen, transparent: true, depthWrite: false, side: T.DoubleSide }), geo = new T.PlaneGeometry(1, 0.78);
+      glassParts.forEach(([x, z, w], i) => { const q = new T.Mesh(geo, mat); q.position.set(x, 2.6, z); q.rotation.y = Math.PI / 2; q.scale.x = w; if (!i) q.userData.ownMaterial = true; g.add(q); });
+    }
+    const plate = gfx.boardMesh([`${v.label || ''}  ·  ${v.spec.name}`], '#123c63', '#ffffff', 1.5, 0.22, 512, 80); plate.position.set(0, 3.38, h - 0.13); plate.rotation.y = Math.PI; g.add(plate);
+    const welcome = gfx.boardMesh(['வரவேற்பு  ·  WELCOME  ·  स्वागत'], '#0a0c0e', '#ffb62b', 1.5, 0.17, 640, 72); welcome.position.set(0, 3.38, -h + 0.13); g.add(welcome);
     const light = new T.PointLight(0xfff0d0, 0, 14, 1.2); light.position.set(0, 3.4, 0); g.add(light);
     return { group: g, eye, light, guard };
+  };
+
+  // ---------- driver cabin fittings
+  cabs.fitCab = function (g, b, zf, zr, loco) {
+    const m = gfx.mats, S2 = gfx.surfaces('cab', 1.95);
+    // chequer-plate floor
+    const plateTex = gfx.canvasTex(256, 256, (c, W, H) => { c.fillStyle = '#4a4d4f'; c.fillRect(0, 0, W, H); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { c.save(); c.translate(x * 32 + 16, y * 32 + 16); c.rotate((x + y) % 2 ? 0.78 : -0.78); c.fillStyle = '#8b9093'; c.fillRect(-11, -3, 22, 5); c.fillStyle = '#2c2e30'; c.fillRect(-11, 2, 22, 2); c.restore(); } }, { repeat: true });
+    plateTex.repeat.set(3, 3); plane(g, plateTex, 2.96, 2.5, 0, 2.005, (zf + zr) / 2, -Math.PI / 2, 0.45, 0.5);
+    // padded desk edge, instrument hood and switch panels
+    b.rbox(0, 2.62, zf - 0.685, 2.9, 0.07, 0.07, 0x17191a, S2.leather, 0.033);
+    b.rbox(0.62, 3.075, zf - 0.17, 1.34, 0.035, 0.2, 0x1d2120, S2.vinyl, 0.015, 0.25);
+    const panel = (x, w, title, seed) => {
+      const r = RS.rng(seed), tex = gfx.canvasTex(256, 128, (c, W, H) => {
+        c.fillStyle = '#2b3230'; c.fillRect(0, 0, W, H); c.strokeStyle = '#8f9b96'; c.lineWidth = 3; c.strokeRect(4, 4, W - 8, H - 8); c.fillStyle = '#e8eee9'; c.font = '700 17px Arial'; c.textAlign = 'center'; c.fillText(title, W / 2, 24);
+        for (let i = 0; i < 10; i++) { const px = 30 + (i % 5) * 49, py = 56 + Math.floor(i / 5) * 44; c.fillStyle = '#101312'; c.beginPath(); c.arc(px, py, 13, 0, 7); c.fill(); c.fillStyle = ['#d8dcda', '#d33a2c', '#2fae5a', '#e4b52a', '#2f7fd0'][Math.floor(r() * 5)]; c.beginPath(); c.arc(px, py, 8, 0, 7); c.fill(); c.fillStyle = '#b9c4bf'; c.fillRect(px - 15, py + 17, 30, 4); }
+      });
+      const q = plane(g, tex, w, w / 2, x, 2.647, zf - 0.5, -Math.PI / 2, 0.5); q.rotation.z = Math.PI;
+    };
+    panel(-0.28, 0.5, 'AUXILIARY', 4); panel(-1.0, 0.56, 'LIGHTS · FANS', 12);
+    // driver display screen on the assistant side
+    const screen = gfx.canvasTex(320, 200, (c, W, H) => {
+      c.fillStyle = '#06141c'; c.fillRect(0, 0, W, H); c.fillStyle = '#10506a'; c.fillRect(0, 0, W, 30); c.fillStyle = '#e8fbff'; c.font = '700 18px Arial'; c.fillText(`${loco.name || 'LOCO'}  ·  SYSTEM STATUS`, 10, 21);
+      ['TRACTION', 'BRAKES', 'COMPRESSOR', 'COOLING', 'BATTERY'].forEach((t, i) => { const y = 55 + i * 29; c.fillStyle = '#9fd0df'; c.font = '15px Arial'; c.fillText(t, 12, y); c.fillStyle = '#123a2a'; c.fillRect(130, y - 13, 130, 15); c.fillStyle = '#36e08a'; c.fillRect(130, y - 13, 70 + ((i * 37) % 55), 15); c.fillText('OK', 275, y); });
+    });
+    b.rbox(-0.55, 2.79, zf - 0.27, 0.56, 0.34, 0.09, 0x121516, S2.vinyl, 0.025, 0.4);
+    const sc = new T.Mesh(new T.PlaneGeometry(0.48, 0.28), new T.MeshBasicMaterial({ map: screen, toneMapped: false })); sc.userData.ownMaterial = true; sc.position.set(-0.55, 2.805, zf - 0.325); sc.rotation.set(0.4, Math.PI, 0, 'YXZ'); g.add(sc);
+    // radio handset with coiled cord, flask and log book
+    b.rbox(-1.28, 2.69, zf - 0.34, 0.16, 0.1, 0.12, 0x151718, S2.vinyl, 0.03); b.rbox(-1.28, 2.77, zf - 0.34, 0.07, 0.06, 0.2, 0x0d0e0f, S2.vinyl, 0.028);
+    for (let i = 0; i < 9; i++) b.ring(-1.28 + i * 0.014, 2.66 - Math.sin(i / 8 * Math.PI) * 0.06, zf - 0.46, 0.017, 0.004, 0x101112, m.dark);
+    b.rbox(1.3, 2.66, zf - 0.36, 0.2, 0.025, 0.26, 0x8a2f24, S2.leather, 0.01, 0, 0.18);
+    // window gaskets, sun blinds, grab rails and roof fittings
+    for (const x of [-0.735, 0.715]) { b.rbox(x, 3.8, zf - 0.07, 1.33, 0.11, 0.05, 0x4b5560, S2.fabric, 0.024); b.cyl(x, 3.865, zf - 0.07, 0.016, 1.36, 0xc9ced2, m.metal, 'x'); b.rbox(x, 2.745, zf - 0.06, 1.38, 0.035, 0.05, 0x101213, S2.vinyl, 0.015); }
+    for (const x of [-1.4, 1.4]) { b.cyl(x, 3.72, zf - 0.55, 0.017, 0.5, 0xe0b52a, m.paint, 'z'); b.rbox(x * 1.01, 2.93, zf - 1.2, 0.09, 0.09, 1.1, 0x2a2e2c, S2.leather, 0.04); }
+    for (let i = 0; i < 7; i++) b.box(0.55, 3.995, zf - 0.75 - i * 0.07, 0.62, 0.012, 0.028, 0x4a4e48, m.dark);
+    b.rbox(-0.55, 3.97, zf - 0.7, 0.5, 0.06, 0.24, 0xd7d9cf, S2.panel, 0.025); b.box(-0.55, 3.935, zf - 0.7, 0.4, 0.012, 0.16, 0xfff0c8, m.glow);
+    b.cyl(0.2, 3.9, zf - 0.55, 0.05, 0.14, 0x33383a, m.dark); for (const r of [0.07, 0.115, 0.155]) b.ring(0.2, 3.82, zf - 0.55, r, 0.005, 0x5a6064, m.metal, Math.PI / 2);
+    // fire extinguisher, first aid box and rear cabinets
+    b.cyl(-1.32, 2.28, zr + 0.28, 0.1, 0.52, 0xc2261c, m.paint); b.cyl(-1.32, 2.6, zr + 0.28, 0.035, 0.13, 0x1b1b1b, m.dark);
+    b.rbox(0.05, 3.35, zr + 0.1, 0.34, 0.26, 0.09, 0xf2f1ea, S2.panel, 0.025); b.box(0.05, 3.35, zr + 0.155, 0.045, 0.16, 0.008, 0xc2261c, m.paint); b.box(0.05, 3.35, zr + 0.155, 0.13, 0.045, 0.008, 0xc2261c, m.paint);
+    // padded seats
+    for (const x of [0.72, -0.72]) {
+      b.cyl(x, 2.2, zf - 1.45, 0.07, 0.45, 0x333333, m.metal); b.ring(x, 2.1, zf - 1.45, 0.2, 0.016, 0x9aa0a6, m.metal, Math.PI / 2);
+      b.rbox(x, 2.48, zf - 1.48, 0.5, 0.13, 0.46, 0x24344a, S2.leather, 0.06); b.rbox(x, 2.82, zf - 1.71, 0.46, 0.64, 0.13, 0x24344a, S2.leather, 0.06, -0.1); b.rbox(x, 3.2, zf - 1.75, 0.28, 0.17, 0.11, 0x24344a, S2.leather, 0.052, -0.1);
+      for (const s of [-1, 1]) b.rbox(x + s * 0.27, 2.68, zf - 1.52, 0.07, 0.07, 0.36, 0x17191c, S2.leather, 0.032);
+    }
   };
 })();
 </script>
@@ -2934,7 +3153,8 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       }
       let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i] / m * 3.2) * 0.9;
     });
-    buffers.hornLo = horn([[277, 1], [281.5, 0.7], [370, 0.55]]); buffers.hornHi = horn([[440, 1], [447, 0.65], [554.5, 0.45]]);
+    // deeper, rounder two-tone horn (a minor third apart), different from the old bright one
+    buffers.hornLo = horn([[196, 1], [198.5, 0.8], [233, 0.6], [392, 0.18]]); buffers.hornHi = horn([[311, 1], [314, 0.75], [370, 0.5], [622, 0.15]]);
     // platform babble: many short overlapping voice-like syllables
     buffers.babble = buf(c, 6, (d, sr, n) => { for (let k = 0; k < 520; k++) { const at = Math.floor(r() * n), len = Math.floor(sr * (0.07 + r() * 0.2)), f0 = 105 + r() * 170, f1 = 350 + r() * 600, f2 = 1000 + r() * 1300, amp = 0.04 + r() * r() * 0.2; let ph = 0; for (let i = 0; i < len; i++) { const t = i / sr, e = Math.sin(Math.PI * i / len); ph += f0 * (1 + 0.12 * Math.sin(t * 17)) / sr; const x = ph % 1, pulse = Math.exp(-x * 6); d[(at + i) % n] += amp * e * e * pulse * (Math.sin(2 * Math.PI * f1 * x / f0) + 0.5 * Math.sin(2 * Math.PI * f2 * x / f0)); } } });
     buffers.alco = engineLoop(c, 30, 7, 0.4); buffers.emd = engineLoop(c, 48, 11, 0.15);
@@ -4039,7 +4259,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     crowd = G.crowd = RS.createCrowd(scene, sim, q); ride = { v: 0, a: 0 }; door = { still: 0, shown: false }; G.doorCmd = null; G.doorsOpen = false;
     RS.models.hd = q !== 'low'; RS.models.scale = ['2160', '4320'].includes(RS.graphics.get(G).res) ? 3 : 2; // sharper paint for 4K and 8K
     models = G.models = sim.vehicles.map((v, i) => { const o = RS.models.build(v, sim.train, i, sim.vehicles.length); scene.add(o.group); return o; });
-    cab = G.cab = RS.cabs.buildCab(models[0], sim.loco); models[0].group.add(cab.group); cab.group.visible = false;
+    cab = G.cab = RS.cabs.buildCab(models[0], sim.loco); models[0].group.add(cab.group); cab.group.visible = false; { const cl = new T.PointLight(0xfff0d6, 0, 6, 1.6); cl.position.set(0, 3.7, models[0].cabZ - 1.1); cab.group.add(cl); cab.light = cl; }
     interiors = new Map(); aiModels = new Map(); announced = new Set();
     coachIndex = sim.vehicles.findIndex(v => v.type === 'coach' && !['EOG', 'SLR', 'PARCEL', 'PANTRY', 'FREIGHT'].includes(v.spec.cls));
     if (coachIndex < 0) coachIndex = sim.vehicles.map(v => v.type).lastIndexOf('coach'); // guard's view on freight and parcel trains
@@ -4077,6 +4297,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
 
   G.pause = function (on) { if (!G.sim) return; G.paused = on; A.suspend(on); if (on) { document.getElementById('pWeather').value = G.sim.env.dynamic ? 'dynamic' : G.sim.env.weather; document.getElementById('pTime').value = ''; document.getElementById('pRate').value = G.sim.env.timeRate; ui.screen('pause'); } else { last = performance.now(); ui.screen(null); } };
   G.quit = function () { teardown(); ui.screen('menu'); };
+  G.coachAt = () => coachIndex;
   G.nextCoach = function () {
     const sim = G.sim, n = sim.vehicles.length; let i = coachIndex;
     for (let k = 0; k < n; k++) { i = (i + 1) % n; const v = sim.vehicles[i]; if (v.type === 'coach' && (v.spec.cls !== 'FREIGHT' || v.spec.style === 'bvg')) break; }
@@ -4252,7 +4473,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     RS.models.coachMaterials.forEach(m => (m.emissiveIntensity = clamp(dark * 1.3 - 0.25, 0, 1)));
     // interiors and shells
     const cabView = G.cams.mode === 'cab' || G.cams.mode === 'dash';
-    cab.group.visible = cabView; models[0].shell.visible = !cabView;
+    cab.group.visible = cabView; models[0].shell.visible = !cabView; cab.light.intensity = cabView ? 1.4 + dark * 2.2 : 0;
     let interior = null;
     if (G.cams.mode === 'coach') {
       interior = interiors.get(coachIndex);
