@@ -2305,9 +2305,14 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
         c += (texture2D(map, v + step * 1.385).rgb + texture2D(map, v - step * 1.385).rgb) * 0.316;
         c += (texture2D(map, v + step * 3.231).rgb + texture2D(map, v - step * 3.231).rgb) * 0.0703;
         gl_FragColor = vec4(c, 1.0); }`);
-    const final = make({ map: { value: null }, glow: { value: null }, texel: { value: new T.Vector2() }, bloom: { value: 0.3 } }, `uniform sampler2D map, glow; uniform vec2 texel; uniform float bloom;
+    const final = make({ map: { value: null }, glow: { value: null }, texel: { value: new T.Vector2() }, bloom: { value: 0.3 }, speed: { value: 0 }, time: { value: 0 } }, `uniform sampler2D map, glow; uniform vec2 texel; uniform float bloom, speed, time;
       void main() {
-        vec3 c = texture2D(map, v).rgb;
+        vec2 dc = v - 0.5; float r2 = dot(dc, dc);
+        // lens colour fringe near the edges, and radial motion blur that grows with speed (like a racing game)
+        float ca = 0.0016 * r2 * 4.0;
+        vec3 c = vec3(texture2D(map, v - dc * ca).r, texture2D(map, v).g, texture2D(map, v + dc * ca).b);
+        float mb = speed * smoothstep(0.02, 0.28, r2) * 0.05;
+        if (mb > 0.0005) { vec3 acc = c; for (int i = 1; i < 6; i++) acc += texture2D(map, v - dc * mb * float(i) / 5.0).rgb; c = acc / 6.0; }
         vec3 around = (texture2D(map, v + vec2(texel.x, 0.0)).rgb + texture2D(map, v - vec2(texel.x, 0.0)).rgb + texture2D(map, v + vec2(0.0, texel.y)).rgb + texture2D(map, v - vec2(0.0, texel.y)).rgb) * 0.25;
         c += clamp(c - around, -0.08, 0.08) * 0.55;                       // crisper edges
         c = 1.0 - (1.0 - c) * (1.0 - texture2D(glow, v).rgb * bloom);     // soft glow
@@ -2316,6 +2321,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
         c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);                        // gentle film contrast
         c *= mix(vec3(0.96, 0.99, 1.05), vec3(1.05, 1.0, 0.94), smoothstep(0.1, 0.8, l)); // cool shadows, warm light
         vec2 d = v - 0.5; c *= 1.0 - dot(d, d) * 0.24;                    // darker corners
+        c += (fract(sin(dot(v * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.028;  // fine film grain
         gl_FragColor = vec4(c, 1.0);
       }`);
 
@@ -2333,7 +2339,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     return {
       enabled: true, frames: 0,
       /** night: 0..1, lamps glow more in the dark */
-      render(world, camera, night) {
+      render(world, camera, night, speed) {
         renderer.info.autoReset = false; renderer.info.reset();
         renderer.render(world, camera);
         if (!this.enabled) return;
@@ -2343,7 +2349,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
           blur.uniforms.map.value = a.texture; blur.uniforms.step.value.set(r / a.width, 0); pass(blur, b);
           blur.uniforms.map.value = b.texture; blur.uniforms.step.value.set(0, r / a.height); pass(blur, a);
         }
-        final.uniforms.map.value = screen; final.uniforms.glow.value = a.texture; final.uniforms.texel.value.set(1 / w, 1 / h); final.uniforms.bloom.value = 0.22 + 0.75 * (night || 0);
+        final.uniforms.map.value = screen; final.uniforms.glow.value = a.texture; final.uniforms.texel.value.set(1 / w, 1 / h); final.uniforms.bloom.value = 0.22 + 0.75 * (night || 0); final.uniforms.speed.value = Math.min(1, Math.max(0, (speed || 0) / 50)); final.uniforms.time.value = (this.frames % 97) * 0.37;
         pass(final, null); this.frames++;
       },
       dispose() { release(); for (const m of [bright, blur, final]) m.dispose(); quad.geometry.dispose(); }
@@ -4714,7 +4720,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     if (!G.paused) { events(); sound(dt, cs, camTunnel, inside); }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; ui.hud(G); }
     post.enabled = G.settings.fx == null ? G.settings.quality !== 'low' : !!G.settings.fx; G.post = post;
-    post.render(scene, camera, sky.night);
+    post.render(scene, camera, sky.night, G.cams.mode === 'coach' ? 0 : sim.v);
     G.frames++;
   };
 
