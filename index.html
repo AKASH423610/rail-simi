@@ -316,6 +316,14 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       st('Tiruchirappalli Jn', 'तिरुच्चिरापल्लि', 336, 85, 1, 'farm', { bridge: 'Kollidam & Cauvery' }), st('Dindigul Jn', 'दिंडुक्कल', 430, 270, 0, 'hills'), st('Madurai Jn', 'मदुरै', 493, 135, 1, 'palm', { bridge: 'Vaigai River' }),
       st('Virudhunagar Jn', 'विरुदुनगर', 536, 100, 0, 'plain'), st('Tirunelveli Jn', 'तिरुनेलवेली', 650, 47, 1, 'paddy', { bridge: 'Thamirabarani River' }),
       st('Nagercoil Jn', 'नागरकोइल', 724, 30, 1, 'palm', { tunnel: 1 }), st('Kanniyakumari', 'कन्याकुमारी', 740, 12, 1, 'palm')] },
+    msrmm: { name: 'Chennai → Rameswaram (Pamban Bridge)', code: 'MS–RMM', vmax: 160, seed: 67, stations: [
+      st('Chennai Egmore', 'चेन्नै एग्मोर', 0, 7, 1), st('Tambaram', 'ताम्बरम', 25, 25, 0, 'urban', { bridge: 'Adyar River' }), st('Chengalpattu Jn', 'चेंगलपट्टु', 56, 35, 0, 'palm', { bridge: 'Palar River' }),
+      st('Villupuram Jn', 'विलुप्पुरम', 159, 45, 1, 'farm', { bridge: 'Gadilam River' }), st('Vriddhachalam Jn', 'वृद्धाचलम', 213, 40, 0, 'forest', { bridge: 'Vellar River' }),
+      st('Tiruchirappalli Jn', 'तिरुच्चिरापल्लि', 336, 85, 1, 'farm', { bridge: 'Kollidam & Cauvery' }), st('Pudukkottai', 'पुदुक्कोट्टै', 396, 95, 0, 'plain', { bridge: 'Vellar (South) River' }),
+      st('Karaikudi Jn', 'कराईकुडी', 444, 90, 1, 'plain', { bridge: 'Pambar River' }), st('Sivaganga', 'शिवगंगा', 472, 80, 0, 'plain'),
+      st('Manamadurai Jn', 'मानामदुरै', 509, 70, 1, 'plain', { bridge: 'Vaigai River' }), st('Paramakudi', 'परमकुडी', 556, 40, 0, 'plain', { bridge: 'Gundar River' }),
+      st('Ramanathapuram', 'रामनाथपुरम', 597, 12, 1, 'palm'), st('Mandapam', 'मंडपम', 643, 8, 0, 'palm', { bridge: 'Kottakarai Creek' }),
+      st('Pamban', 'पंबन', 650, 5, 0, 'palm', { bridge: 'Pamban Sea Bridge' }), st('Rameswaram', 'रामेश्वरम', 662, 4, 1, 'palm')] },
     csmtpune: { name: 'Mumbai → Pune', code: 'CSMT–PUNE', vmax: 180, seed: 53, stations: [
       st('Mumbai CSMT', 'मुंबई सीएसएमटी', 0, 8, 1), st('Dadar', 'दादर', 9, 8, 1, 'urban'), st('Thane', 'ठाणे', 33, 10, 0, 'urban', { bridge: 'Thane Creek' }),
       st('Kalyan Jn', 'कल्याण', 54, 14, 1, 'urban', { bridge: 'Ulhas River' }), st('Karjat', 'कर्जत', 100, 52, 1, 'forest'),
@@ -330,7 +338,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
       st('Malda Town', 'मालदा टाउन', 326, 25, 1, 'paddy', { bridge: 'Ganga · Farakka Barrage' }), st('Barsoi Jn', 'बारसोई', 411, 30, 0, 'paddy', { bridge: 'Mahananda River' }),
       st('Kishanganj', 'किशनगंज', 475, 50, 0, 'forest'), st('New Jalpaiguri', 'न्यू जलपाईगुड़ी', 561, 120, 1, 'forest', { bridge: 'Teesta Canal' })] }
   };
-  RS.START_UNLOCKED = ['masbc', 'msmdu', 'mscape', 'ndlsagc'];
+  RS.START_UNLOCKED = ['masbc', 'msmdu', 'mscape', 'ndlsagc', 'msrmm'];
 
   // from/to are station indexes in route order
   RS.MISSIONS = [
@@ -405,8 +413,8 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
         used.push(u); return u;
       };
       if (f.bridge) {
-        const big = /Ganga|Cauvery|Yamuna|Viaduct|Creek|Kollidam/.test(f.bridge);
-        const len = Math.min(big ? 520 : 240, span * 0.4);
+        const big = /Ganga|Cauvery|Yamuna|Viaduct|Creek|Kollidam|Pamban/.test(f.bridge);
+        const len = Math.min(/Pamban/.test(f.bridge) ? 1100 : big ? 520 : 240, span * (/Pamban/.test(f.bridge) ? 0.7 : 0.4));
         const u = place(len, f.tunnel ? 0.82 : 0.5);
         if (u) bridges.push({ a: u.a, b: u.b, name: f.bridge });
       }
@@ -2039,12 +2047,13 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     'MGR Chennai Central': ['clocktower', 250, 62, 45], 'Chennai Egmore': ['domes', 250, 62, 45], 'Madurai Jn': ['meenakshi', 520, -105, 95], 'Tiruchirappalli Jn': ['rockfort', 500, -110, 75], 'Dindigul Jn': ['rockfort', 480, 115, 75],
     'Tirunelveli Jn': ['temple', 500, -85, 55], 'Chengalpattu Jn': ['temple', 480, -80, 55], 'Villupuram Jn': ['temple', 490, 90, 55], 'Salem Jn': ['temple', 480, -90, 55], 'Nagercoil Jn': ['windfarm', 520, -110, 90], 'Virudhunagar Jn': ['mills', 480, -80, 55],
     'Coimbatore Jn': ['mills', 420, -80, 60], 'Erode Jn': ['mills', 470, 85, 60], 'Kanniyakumari': ['memorial', 220, 190, 70], 'KSR Bengaluru': ['assembly', 280, -100, 70], 'Agra Cantt': ['taj', 280, -120, 90], 'New Delhi': ['arch', 480, -80, 50],
-    'Mathura Jn': ['temple', 480, -85, 55], 'Howrah Jn': ['cantilever', 360, -130, 110], 'Mumbai CSMT': ['domes', 260, -75, 50], 'Pune Jn': ['fort', 300, -80, 60]
+    'Mathura Jn': ['temple', 480, -85, 55], 'Howrah Jn': ['cantilever', 360, -130, 110], 'Mumbai CSMT': ['domes', 260, -75, 50], 'Pune Jn': ['fort', 300, -80, 60], 'Rameswaram': ['meenakshi', 330, -105, 95], 'Karaikudi Jn': ['temple', 480, 85, 55], 'Manamadurai Jn': ['temple', 480, -85, 55], 'Ramanathapuram': ['temple', 480, 85, 55]
   };
   const L = (RS.landmarks = {});
   L.plan = track => {
     const out = [];
     for (const q of track.stations) {
+      if (q.name === 'Rameswaram' || q.name === 'Pamban' || q.name === 'Mandapam') out.push({ kind: 'sea', s: Math.min(q.s + 100, track.length - 200), lat0: q.name === 'Rameswaram' ? 75 : 90, lat1: 900 });
       const a = AT[q.name]; if (!a) continue;
       let s = q.s + a[1];
       if (s > track.length - 60 || track.inTunnel(s) || track.inBridge(s)) s = q.s - 40 - (a[1] > 300 ? 460 : 0);
@@ -2412,7 +2421,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     function update(dt, origin, sim, camPos, camS, night, interior, camDir) {
       // ---- road traffic near the nearest station
       const S = sim.track.stations; let q = null, best = 1e9; for (const x of S) { const d = Math.abs(x.s - camS); if (d < best) { best = d; q = x; } }
-      const road = q && best < 900 && q.name !== 'Kanniyakumari' && !interior;
+      const road = q && best < 900 && !['Kanniyakumari', 'Rameswaram', 'Pamban', 'Mandapam'].includes(q.name) && !interior;
       for (const ln of lanes) ln.u = (ln.u + (9 + 3 * Math.sin(sim.elapsed / 7 + ln.dir)) * dt) % LEN;
       for (const v of all) {
         v.g.visible = !!road; if (!road) continue;
@@ -2941,7 +2950,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
           const t1 = gfx.boardMesh(RS.i18n.signLines(q), '#8e1f14', '#fff1c4', 18, 3.0, 1024, 176); t1.position.set(...P(bs, 54.9, floors * 4 + 0.1)); t1.rotation.y = heading(bs) + Math.PI / 2; group.add(t1);
         }
         // station road, pavement, street lamps, and a car park with parked cars (not at the sea-side terminus)
-        if (q.name !== 'Kanniyakumari') {
+        if (!['Kanniyakumari', 'Rameswaram', 'Pamban', 'Mandapam'].includes(q.name)) {
           const gy = (sc, lat) => { const t = track.at(sc, {}); return ground(sc, lat, t) - t.y; }, rr = RS.rng(q.index * 977 + 13), CARS = [0xf2f2f0, 0xf2f2f0, 0xf2f2f0, 0xb9bec4, 0x7e1f1f, 0x1f3f7a, 0x2b2d30, 0xd2d6d9, 0xc9302c, 0x3d6b4f, 0xe9b830];
           for (let a = Math.max(s0, q.s - 400); a < Math.min(s1, q.s + 300); a += 20) {
             const sc = a + 10; if (sc >= s1) break; at(sc, 77.5, gy(sc, 77.5) + 0.03);
@@ -3990,7 +3999,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   Thunderstorm on the Agra line. Nizamuddin to Mathura at speed, with traffic ahead.|ஆக்ரா பாதையில் இடி மழை. நிஜாமுதீன் – மதுரா வேக ஓட்டம்; முன்னால் ரயில்கள்.
   Trichy to Madurai through the rain, calling at Dindigul.|மழையில் திருச்சி – மதுரை, திண்டுக்கல்லில் நிறுத்தம்.`);
   const ST = {};
-  `MGR Chennai Central|எம்ஜிஆர் சென்னை சென்ட்ரல்;Perambur|பெரம்பூர்;Arakkonam Jn|அரக்கோணம் சந்திப்பு;Katpadi Jn|காட்பாடி சந்திப்பு;Jolarpettai Jn|ஜோலார்பேட்டை சந்திப்பு;Bangarapet Jn|பங்காருபேட்டை சந்திப்பு;Krishnarajapuram|கிருஷ்ணராஜபுரம்;KSR Bengaluru|கேஎஸ்ஆர் பெங்களூரு;Salem Jn|சேலம் சந்திப்பு;Erode Jn|ஈரோடு சந்திப்பு;Tiruppur|திருப்பூர்;Coimbatore Jn|கோயம்புத்தூர் சந்திப்பு;Chennai Egmore|சென்னை எழும்பூர்;Tambaram|தாம்பரம்;Chengalpattu Jn|செங்கல்பட்டு சந்திப்பு;Villupuram Jn|விழுப்புரம் சந்திப்பு;Vriddhachalam Jn|விருத்தாசலம் சந்திப்பு;Tiruchirappalli Jn|திருச்சிராப்பள்ளி சந்திப்பு;Dindigul Jn|திண்டுக்கல் சந்திப்பு;Madurai Jn|மதுரை சந்திப்பு;Virudhunagar Jn|விருதுநகர் சந்திப்பு;Tirunelveli Jn|திருநெல்வேலி சந்திப்பு;Nagercoil Jn|நாகர்கோவில் சந்திப்பு;Kanniyakumari|கன்னியாகுமரி;Mumbai CSMT|மும்பை சிஎஸ்எம்டி;Dadar|தாதர்;Thane|தானே;Kalyan Jn|கல்யாண் சந்திப்பு;Karjat|கர்ஜத்;Lonavala|லோனாவாலா;Shivajinagar|சிவாஜிநகர்;Pune Jn|புனே சந்திப்பு;New Delhi|புது தில்லி;Hazrat Nizamuddin|ஹஸ்ரத் நிஜாமுதீன்;Faridabad|ஃபரிதாபாத்;Palwal|பல்வல்;Kosi Kalan|கோசி கலான்;Mathura Jn|மதுரா சந்திப்பு;Raja ki Mandi|ராஜா கி மண்டி;Agra Cantt|ஆக்ரா கண்டோன்மென்ட்;Howrah Jn|ஹவுரா சந்திப்பு;Bandel Jn|பண்டேல் சந்திப்பு;Barddhaman Jn|பர்த்தமான் சந்திப்பு;Bolpur Shantiniketan|போல்பூர் சாந்திநிகேதன்;Rampurhat Jn|ராம்பூர்ஹாட் சந்திப்பு;Malda Town|மால்டா டவுன்;Barsoi Jn|பர்சோய் சந்திப்பு;Kishanganj|கிஷன்கஞ்ச்;New Jalpaiguri|நியூ ஜல்பைகுரி`.split(';').forEach(p => { const [a, b] = p.split('|'); ST[a] = D[a] = b; });
+  `MGR Chennai Central|எம்ஜிஆர் சென்னை சென்ட்ரல்;Perambur|பெரம்பூர்;Arakkonam Jn|அரக்கோணம் சந்திப்பு;Katpadi Jn|காட்பாடி சந்திப்பு;Jolarpettai Jn|ஜோலார்பேட்டை சந்திப்பு;Bangarapet Jn|பங்காருபேட்டை சந்திப்பு;Krishnarajapuram|கிருஷ்ணராஜபுரம்;KSR Bengaluru|கேஎஸ்ஆர் பெங்களூரு;Salem Jn|சேலம் சந்திப்பு;Erode Jn|ஈரோடு சந்திப்பு;Tiruppur|திருப்பூர்;Coimbatore Jn|கோயம்புத்தூர் சந்திப்பு;Chennai Egmore|சென்னை எழும்பூர்;Pudukkottai|புதுக்கோட்டை;Karaikudi Jn|காரைக்குடி சந்திப்பு;Sivaganga|சிவகங்கை;Manamadurai Jn|மானாமதுரை சந்திப்பு;Paramakudi|பரமக்குடி;Ramanathapuram|இராமநாதபுரம்;Mandapam|மண்டபம்;Pamban|பாம்பன்;Rameswaram|இராமேஸ்வரம்;Tambaram|தாம்பரம்;Chengalpattu Jn|செங்கல்பட்டு சந்திப்பு;Villupuram Jn|விழுப்புரம் சந்திப்பு;Vriddhachalam Jn|விருத்தாசலம் சந்திப்பு;Tiruchirappalli Jn|திருச்சிராப்பள்ளி சந்திப்பு;Dindigul Jn|திண்டுக்கல் சந்திப்பு;Madurai Jn|மதுரை சந்திப்பு;Virudhunagar Jn|விருதுநகர் சந்திப்பு;Tirunelveli Jn|திருநெல்வேலி சந்திப்பு;Nagercoil Jn|நாகர்கோவில் சந்திப்பு;Kanniyakumari|கன்னியாகுமரி;Mumbai CSMT|மும்பை சிஎஸ்எம்டி;Dadar|தாதர்;Thane|தானே;Kalyan Jn|கல்யாண் சந்திப்பு;Karjat|கர்ஜத்;Lonavala|லோனாவாலா;Shivajinagar|சிவாஜிநகர்;Pune Jn|புனே சந்திப்பு;New Delhi|புது தில்லி;Hazrat Nizamuddin|ஹஸ்ரத் நிஜாமுதீன்;Faridabad|ஃபரிதாபாத்;Palwal|பல்வல்;Kosi Kalan|கோசி கலான்;Mathura Jn|மதுரா சந்திப்பு;Raja ki Mandi|ராஜா கி மண்டி;Agra Cantt|ஆக்ரா கண்டோன்மென்ட்;Howrah Jn|ஹவுரா சந்திப்பு;Bandel Jn|பண்டேல் சந்திப்பு;Barddhaman Jn|பர்த்தமான் சந்திப்பு;Bolpur Shantiniketan|போல்பூர் சாந்திநிகேதன்;Rampurhat Jn|ராம்பூர்ஹாட் சந்திப்பு;Malda Town|மால்டா டவுன்;Barsoi Jn|பர்சோய் சந்திப்பு;Kishanganj|கிஷன்கஞ்ச்;New Jalpaiguri|நியூ ஜல்பைகுரி`.split(';').forEach(p => { const [a, b] = p.split('|'); ST[a] = D[a] = b; });
   add(`Chennai|சென்னை
   Bengaluru|பெங்களூரு
   Coimbatore|கோயம்புத்தூர்
@@ -4036,7 +4045,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   }
   I.t = RS.t = t;
   I.station = q => ST[q.name] || q.name;
-  const TN = /^(MGR Chennai Central|Chennai Egmore|Perambur|Tambaram|Chengalpattu Jn|Arakkonam Jn|Katpadi Jn|Jolarpettai Jn|Salem Jn|Erode Jn|Tiruppur|Coimbatore Jn|Villupuram Jn|Vriddhachalam Jn|Tiruchirappalli Jn|Dindigul Jn|Madurai Jn|Virudhunagar Jn|Tirunelveli Jn|Nagercoil Jn|Kanniyakumari)$/;
+  const TN = /^(MGR Chennai Central|Chennai Egmore|Perambur|Tambaram|Chengalpattu Jn|Arakkonam Jn|Katpadi Jn|Jolarpettai Jn|Salem Jn|Erode Jn|Tiruppur|Coimbatore Jn|Villupuram Jn|Vriddhachalam Jn|Tiruchirappalli Jn|Dindigul Jn|Madurai Jn|Virudhunagar Jn|Tirunelveli Jn|Nagercoil Jn|Kanniyakumari|Pudukkottai|Karaikudi Jn|Sivaganga|Manamadurai Jn|Paramakudi|Ramanathapuram|Mandapam|Pamban|Rameswaram)$/;
   I.tamilNadu = q => TN.test(q.name);
   I.signLines = q => (TN.test(q.name) ? [I.station(q), q.hi, q.name.toUpperCase()] : [q.hi, q.name.toUpperCase()]);
 
