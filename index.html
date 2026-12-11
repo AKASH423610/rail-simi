@@ -3316,7 +3316,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 (function () {
   const RS = window.RS, { clamp } = RS;
   const A = (RS.audio = { ctx: null, volume: 0.8, voice: true, log: {} });
-  let limit, duck, master, comp, ext, extLP, analyser, verb, verbOut, buffers = {}, rig = null;
+  let tunIn, tunOut, wasTun = false, limit, duck, master, comp, ext, extLP, analyser, verb, verbOut, buffers = {}, rig = null;
 
   A.init = function () {
     if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return true; }
@@ -3334,6 +3334,10 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     // open-air echo: a generated impulse response with a few distinct slap-backs and a soft tail
     const ir = c.createBuffer(2, Math.floor(c.sampleRate * 2.6), c.sampleRate), rr = RS.rng(97);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / c.sampleRate; l += (rr() * 2 - 1 - l) * 0.35; d[i] = l * Math.exp(-t * 2.3) * Math.min(1, t * 30) * 0.5; } [0.09, 0.17, 0.31, 0.52].forEach((t, k) => { const j = Math.floor((t + ch * 0.013) * c.sampleRate); for (let i = 0; i < 260; i++) d[j + i] += (rr() * 2 - 1) * (0.5 - k * 0.1) * Math.exp(-i / 70); }); }
+    // tunnel: a long, tube-like echo with fast flutter reflections and a booming low tail (heard only inside tunnels)
+    const tir = c.createBuffer(2, Math.floor(c.sampleRate * 3.4), c.sampleRate), tr = RS.rng(131);
+    for (let ch = 0; ch < 2; ch++) { const d = tir.getChannelData(ch); let l = 0; for (let i = 0; i < d.length; i++) { const t = i / c.sampleRate; l += (tr() * 2 - 1 - l) * 0.18; const flutter = 0.55 + 0.45 * Math.cos(t * 2 * Math.PI * 17 + ch); d[i] = l * Math.exp(-t * 1.25) * Math.min(1, t * 40) * 0.6 * flutter; } [0.045, 0.11, 0.19 + ch * 0.012, 0.3].forEach((t, k) => { const j = Math.floor(t * c.sampleRate); for (let q = 0; q < 160; q++) d[j + q] += (tr() * 2 - 1) * 0.5 * Math.exp(-q / 40) / (k + 1); }); }
+    tunIn = c.createGain(); tunIn.gain.value = 1; const tLP = c.createBiquadFilter(); tLP.type = 'lowpass'; tLP.frequency.value = 2600; const tConv = c.createConvolver(); tConv.buffer = tir; tunOut = c.createGain(); tunOut.gain.value = 0; ext.connect(tLP); tLP.connect(tConv); tConv.connect(tunOut); tunOut.connect(master);
     const conv = c.createConvolver(); conv.buffer = ir; verb = c.createGain(); verbOut = c.createGain(); verbOut.gain.value = 0.22; verb.connect(conv); conv.connect(verbOut); verbOut.connect(master);
     if (c.state === 'suspended') c.resume();
     return true;
@@ -3570,6 +3574,8 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     // coupler slack taking up along the train as it starts or comes to rest
     const moving = r.moving ? v > 0.04 : v > 0.18;
     if (moving !== r.moving) { r.moving = moving; for (let i = 1; i < Math.min(6, s.axles.length / 4); i++) { const ax = s.axles[i * 4]; if (ax) A.play('clank', { pos: ax.pos, vol: moving ? 0.3 : 0.16, delay: i * 0.14, rate: 1.15 + Math.random() * 0.25, lp: 1800, wet: 0.2 }); } }
+    tunOut.gain.setTargetAtTime(s.inTunnel ? (s.inside ? 0.5 : 0.8) : 0, c.currentTime, s.inTunnel ? 0.25 : 0.7);
+    if (s.inTunnel !== wasTun) { wasTun = s.inTunnel; if (v > 3) A.play('thump', { vol: clamp(v / 40, 0.2, 0.7), rate: 0.55, wet: 0.5 }); }
     verbOut.gain.setTargetAtTime(s.inTunnel ? 0.7 : s.inside ? 0.06 : s.crowd > 0.3 ? 0.32 : 0.18, c.currentTime, 0.3);
     gainTo(r.roarG, Math.min(0.5, v * v * 0.0006) * (s.inside ? 0.7 : 1) * (s.bridge ? 1.7 : 1), 0.2); freqTo(r.roarF, (s.bridge ? 260 : 420) + v * 13, 0.2); freqTo(r.roarLfo, Math.max(0.3, v / 13), 0.2);
     gainTo(r.singG, v > 9 ? Math.min(0.05, (v - 9) * 0.0022) * (1 - sim.env.wet * 0.5) : 0, 0.5); freqTo(r.singF, 1500 + v * 24 + Math.sin(sim.odometer / 90) * 160, 0.4);
@@ -3585,7 +3591,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
     r.horns.forEach((h, i) => { const on = !!(i ? hh : hl), q = h.src.playbackRate, t = c.currentTime; if (on && !h.on) { q.cancelScheduledValues(t); q.setValueAtTime(0.93, t); q.setTargetAtTime(1, t, 0.09); A.play('purge', { pos: s.locoPos, vol: 0.12, rate: 1.4, ref: 10 }); } else if (!on && h.on) q.setTargetAtTime(0.955, t, 0.14); h.on = on; });
     r.hornLo.gain.setTargetAtTime(hl, c.currentTime, hl ? 0.035 : 0.12); r.hornHi.gain.setTargetAtTime(hh, c.currentTime, hh ? 0.025 : 0.1);
     // wheels over rail joints every 13 m
-    if (v > 0.15) { let played = 0; for (const ax of s.axles) { const j = Math.floor((sim.odometer - ax.d) / 13); if (r.joint[ax.i] != null && r.joint[ax.i] !== j && played < 2) { played++; const name = 'click' + (1 + (ax.i % 2) + (Math.random() < 0.35 ? 2 : 0)); A.log[ax.i % 2 ? 'joint1' : 'joint2'] = 1; A.play(name, { pos: ax.pos, vol: clamp(0.22 + v / 45, 0, 0.9) * (0.8 + Math.random() * 0.35), rate: 0.92 + Math.random() * 0.14 + (s.bridge ? -0.2 : 0), ref: 6, wet: s.inTunnel || s.bridge ? 0.45 : 0.06 }); } r.joint[ax.i] = j; } }
+    if (v > 0.15) { let played = 0; for (const ax of s.axles) { const j = Math.floor((sim.odometer - ax.d) / 13); if (r.joint[ax.i] != null && r.joint[ax.i] !== j && played < 2) { played++; const name = 'click' + (1 + (ax.i % 2) + (Math.random() < 0.35 ? 2 : 0)); A.log[ax.i % 2 ? 'joint1' : 'joint2'] = 1; A.play(name, { pos: ax.pos, vol: clamp(0.22 + v / 45, 0, 0.9) * (0.8 + Math.random() * 0.35), rate: 0.92 + Math.random() * 0.14 + (s.bridge ? -0.2 : 0), ref: 6, wet: s.inTunnel ? 0.9 : s.bridge ? 0.45 : 0.06 }); } r.joint[ax.i] = j; } }
     gainTo(r.rumbleG, Math.min(0.85, v / 28) * (s.bridge ? 1.3 : 1), 0.25); freqTo(r.rumbleLfo, 0.8 + v / 14, 0.3);
     // "da-dum da-dum": two axle pairs crossing each 13 m rail joint, timed from the real speed
     const beat = Math.floor(sim.odometer / 13);
