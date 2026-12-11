@@ -2203,12 +2203,12 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
 (function () {
   const RS = window.RS, T = THREE;
   RS.createCrowd = function (scene, sim, quality) {
-    const N = { low: 70, medium: 130, high: 200 }[quality] || 100, track = sim.track, S = track.stations, rnd = RS.rng(311);
-    const part = (g, y, color) => { g.translate(0, y, 0); const mat = new T.MeshStandardMaterial({ color, roughness: 0.82 }); const im = new T.InstancedMesh(g, mat, N); im.frustumCulled = false; im.castShadow = quality === 'high'; scene.add(im); return im; };
-    const cap = (r, len) => new T.CapsuleGeometry(r, len, 3, 8);
-    const torso = part(cap(0.19, 0.3).scale(1.08, 1, 0.66), 0.35, 0xffffff), head = part(new T.SphereGeometry(0.125, 12, 9).scale(0.95, 1.12, 1), 0.135, 0xffffff), hair = part(new T.SphereGeometry(0.134, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(0.98, 1.12, 1.04).rotateX(-0.45), -0.115, 0x14100d);
-    const neck = part(new T.CylinderGeometry(0.05, 0.06, 0.13, 8), 0.02, 0xffffff), legL = part(cap(0.08, 0.68), -0.42, 0x30343c), legR = part(cap(0.08, 0.68), -0.42, 0x3a3029), armL = part(cap(0.048, 0.5), -0.27, 0xffffff), armR = part(cap(0.048, 0.5), -0.27, 0xffffff);
-    const skirt = part(new T.CylinderGeometry(0.17, 0.27, 0.86, 12).scale(1, 1, 0.75), -0.4, 0xffffff), bag = part(new T.BoxGeometry(0.2, 0.4, 0.34), -0.21, 0xffffff);
+    const N = { low: 30, medium: 55, high: 90 }[quality] || 100, track = sim.track, S = track.stations, rnd = RS.rng(311);
+    const part = (g, y, color) => { g.translate(0, y, 0); const mat = new T.MeshStandardMaterial({ color, roughness: 0.82 }); const im = new T.InstancedMesh(g, mat, N); im.frustumCulled = false; im.castShadow = false; scene.add(im); return im; };
+    const cap = (r, len) => new T.CapsuleGeometry(r, len, 2, 6);
+    const torso = part(cap(0.19, 0.3).scale(1.08, 1, 0.66), 0.35, 0xffffff), head = part(new T.SphereGeometry(0.125, 8, 6).scale(0.95, 1.12, 1), 0.135, 0xffffff), hair = part(new T.SphereGeometry(0.134, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(0.98, 1.12, 1.04).rotateX(-0.45), -0.115, 0x14100d);
+    const neck = part(new T.CylinderGeometry(0.05, 0.06, 0.13, 6), 0.02, 0xffffff), legL = part(cap(0.08, 0.68), -0.42, 0x30343c), legR = part(cap(0.08, 0.68), -0.42, 0x3a3029), armL = part(cap(0.048, 0.5), -0.27, 0xffffff), armR = part(cap(0.048, 0.5), -0.27, 0xffffff);
+    const skirt = part(new T.CylinderGeometry(0.17, 0.27, 0.86, 8).scale(1, 1, 0.75), -0.4, 0xffffff), bag = part(new T.BoxGeometry(0.2, 0.4, 0.34), -0.21, 0xffffff);
     const all = [torso, head, hair, neck, legL, legR, armL, armR, skirt, bag];
     const SHIRT = [0xc0392b, 0x2c6fbb, 0xe3a21c, 0x2e8b57, 0x8e44ad, 0xeeeae0, 0xd35d9a, 0x1f2a36, 0xe86a1c, 0x2ab0a0, 0xb8c4d0, 0x8a6f52], SARI = [0xb0173a, 0x0e7c6b, 0xd9831a, 0x5b2a86, 0x1f5fa8, 0xc23b80, 0x7a8a1c], SKIN = [0x8d5a3b, 0x9c6a47, 0x7a4a30, 0xb07c55], c = new T.Color();
     const people = [];
@@ -2508,7 +2508,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } td { padding:
   RS.createWorld = function (scene, sim, quality) {
     const track = sim.track, S = track.stations, season = SEASON[sim.env.season] || SEASON.summer;
     const root = new T.Group(); scene.add(root);
-    const Q = { low: { ahead: 900, behind: 500, veg: 0.35, shadows: false }, medium: { ahead: 1500, behind: 700, veg: 0.7, shadows: true }, high: { ahead: 2200, behind: 900, veg: 1.15, shadows: true } }[quality] || { ahead: 2200, behind: 900, veg: 1.15, shadows: true };
+    const Q = { low: { ahead: 800, behind: 450, veg: 0.22, shadows: false }, medium: { ahead: 1200, behind: 600, veg: 0.42, shadows: true }, high: { ahead: 1800, behind: 800, veg: 0.75, shadows: true } }[quality] || { ahead: 1800, behind: 800, veg: 0.75, shadows: true };
 
     // ---------- materials ----------
     const detail = gfx.noiseTex(256, [210, 210, 205], 110, 3500, 5);
@@ -4757,7 +4757,7 @@ window.RS.tamilClips = {"en_soon_MGR Chennai Central": "SUQzBAAAAAAAI1RTU0UAAAAP
     if (spark.userData.t > 0) { spark.userData.t -= dt; const p = models[0].group.localToWorld(new T.Vector3(0, 5.7, -models[0].len / 2 + 3.5)); spark.position.copy(p); spark.intensity = 120 * Math.random() * (0.3 + night); } else spark.intensity = 0;
     if (!G.paused) { events(); sound(dt, cs, camTunnel, inside); }
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; ui.hud(G); }
-    post.enabled = G.settings.fx == null ? G.settings.quality !== 'low' : !!G.settings.fx; G.post = post;
+    post.enabled = G.settings.fx == null ? G.settings.quality === 'high' : !!G.settings.fx; G.post = post;
     post.render(scene, camera, sky.night, G.cams.mode === 'coach' ? 0 : sim.v);
     G.frames++;
   };
